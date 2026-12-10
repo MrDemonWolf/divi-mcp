@@ -216,6 +216,10 @@ function removeAt(doc: Block[], path: string): Block {
   return node;
 }
 
+const GLOBAL_LAYOUT = 'divi/global-layout';
+const GLOBAL_MSG =
+  'That block is a link to a global Divi Library item. Edit the item itself with divi_library (it updates every page that uses it), or remove/replace the link to detach this page from it.';
+
 export function applyOps(doc: Block[], ops: EditOp[]): string[] {
   const log: string[] = [];
   ops.forEach((op, n) => {
@@ -223,12 +227,14 @@ export function applyOps(doc: Block[], ops: EditOp[]): string[] {
       switch (op.op) {
         case 'set_attrs': {
           const b = resolve(doc, op.path);
+          if (b.name === GLOBAL_LAYOUT) throw new TreeError(GLOBAL_MSG);
           b.attrs = mergePatch(b.attrs, op.patch) as Attrs;
           b.dirty = true;
           log.push(`set_attrs ${op.path} (${shortName(b.name)})`);
           break;
         }
         case 'insert': {
+          if (op.parent && resolve(doc, op.parent).name === GLOBAL_LAYOUT) throw new TreeError(GLOBAL_MSG);
           const blocks = parseFragment(op.markup);
           insertAt(doc, op.parent, op.index, blocks);
           log.push(`insert ${blocks.length} block(s) under "${op.parent || 'root'}" at ${op.index ?? 'end'}`);
@@ -248,6 +254,7 @@ export function applyOps(doc: Block[], ops: EditOp[]): string[] {
           break;
         }
         case 'move': {
+          if (op.parent && resolve(doc, op.parent).name === GLOBAL_LAYOUT) throw new TreeError(GLOBAL_MSG);
           const b = removeAt(doc, op.path);
           insertAt(doc, op.parent, op.index, [b]);
           log.push(`move ${op.path} → "${op.parent || 'root'}" at ${op.index ?? 'end'}`);

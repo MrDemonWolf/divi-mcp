@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
-const transport = new StdioClientTransport({ command: 'node', args: [root + 'apps/mcp/dist/index.js'], env: { ...process.env } });
+const transport = new StdioClientTransport({ command: 'node', args: [root + 'apps/mcp/dist/index.js'], env: { ...process.env, DIVI_MCP_UPLOAD_DIRS: root + 'assets' } });
 const client = new Client({ name: 'e2e', version: '0' });
 await client.connect(transport);
 
@@ -32,7 +32,7 @@ const bytes = JSON.stringify(tools).length;
 ok(tools.length <= 22, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
 
 const sites = await call('divi_sites');
-const hs = sites.json?.[0];
+const hs = sites.json?.find((s) => s.default) ?? sites.json?.[0];
 ok(hs && !hs.error && hs.divi5, `handshake: plugin ${hs?.plugin}, WP ${hs?.wordpress}, Divi ${hs?.divi}`);
 
 const text = (label, html) =>
@@ -245,6 +245,10 @@ const media = await call('wp_media', { action: 'upload', source: fileURLToPath(n
 ok(!media.error && media.json?.id, `wp_media uploads a local file (#${media.json?.id})`);
 const notMedia = await call('wp_media', { action: 'upload', source: fileURLToPath(new URL('../package.json', import.meta.url)) });
 ok(notMedia.error && /Only media files/.test(notMedia.text), 'wp_media refuses non-media files from disk');
+const outside = await call('wp_media', { action: 'upload', source: fileURLToPath(new URL('../../docs/public/divi-mcp-mark-32.png', import.meta.url)) });
+ok(outside.error && /approved folder/.test(outside.text), 'wp_media refuses media outside the approved folders');
+const ssrf = await call('wp_media', { action: 'upload', source: 'https://127.0.0.1/x.png' });
+ok(ssrf.error && /private or local/.test(ssrf.text), 'wp_media refuses URLs that point at local addresses');
 const mediaGet = await call('wp_media', { action: 'get', id: media.json?.id });
 ok(mediaGet.json?.alt === 'divi-mcp mark' && mediaGet.json?.width === 32, 'alt text set and dimensions read');
 const featured = await call('wp_content', { action: 'update', type: 'post', id: wpPost.json?.id, fields: { featured_media: media.json?.id } });

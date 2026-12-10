@@ -3,7 +3,9 @@ name: E2E
 # Live end-to-end suite on wp-env (WordPress + Divi + Rank Math).
 # Divi is licensed software and is not in this repository. Set the repository
 # secret DIVI_ZIP_URL to a private, expiring download link for the Divi zip
-# (e.g. a presigned storage URL). Without it the job reports a skip.
+# (e.g. a presigned storage URL). Without it, pull requests report a skip
+# (forks never get secrets), but main, the nightly run and manual runs fail:
+# a green main must mean the live Divi suite actually ran.
 
 on:
   push:
@@ -29,9 +31,15 @@ jobs:
     env:
       DIVI_ZIP_URL: ${{ secrets.DIVI_ZIP_URL }}
     steps:
-      - name: Skip when Divi is not available
+      - name: Divi is not available
         if: env.DIVI_ZIP_URL == ''
-        run: echo "::notice title=E2E skipped::Set the DIVI_ZIP_URL secret to run the live Divi suite."
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "::notice title=E2E skipped::Set the DIVI_ZIP_URL secret to run the live Divi suite."
+          else
+            echo "::error title=E2E not run::DIVI_ZIP_URL is not set, so the live Divi suite cannot run on main."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.DIVI_ZIP_URL != ''
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

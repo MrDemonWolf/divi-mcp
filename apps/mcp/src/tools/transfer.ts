@@ -32,6 +32,28 @@ interface Design { colors: Record<string, { color?: string; label?: string; stat
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort();
 
+/** Rewrite preset ids only inside modulePreset/groupPreset attrs, never elsewhere in the markup. */
+export function rewritePresets(markup: string, map: Record<string, string>): string {
+  const doc = parse(markup);
+  const swap = (x: unknown): unknown =>
+    typeof x === 'string' ? (Object.hasOwn(map, x) ? map[x] : x) : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, swap(v)])) : x;
+  const walk = (blocks: Block[]) => {
+    for (const b of blocks) {
+      for (const key of ['modulePreset', 'groupPreset']) {
+        if (!(key in b.attrs)) continue;
+        const next = swap(b.attrs[key]);
+        if (JSON.stringify(next) !== JSON.stringify(b.attrs[key])) {
+          b.attrs[key] = next;
+          b.dirty = true;
+        }
+      }
+      walk(b.inner);
+    }
+  };
+  walk(doc);
+  return serialize(doc);
+}
+
 function presetIds(blocks: Block[], out: string[] = []): string[] {
   for (const b of blocks) {
     for (const key of ['modulePreset', 'groupPreset']) {
@@ -186,12 +208,12 @@ export function registerTransferTools(server: McpServer, ctx: Ctx): void {
       //    rewrite ids it remapped, or drop the references when asked to.
       let presetMappings: Record<string, string> = {};
       if (missingPresets.length && a.drop_missing_presets) {
-        for (const p of missingPresets) markup = markup.split(`"${p.id}"`).join('""');
+        markup = rewritePresets(markup, Object.fromEntries(missingPresets.map((p) => [p.id, ''])));
       } else if (missingPresets.length) {
         const used = await src.presetsUsed(a.from_id);
         const res = await dst.presetsImport(used, `transfer from ${src.site.name}`);
         presetMappings = { ...(res.preset_id_mappings.module ?? {}), ...(res.preset_id_mappings.group ?? {}) };
-        for (const [from, to] of Object.entries(presetMappings)) markup = markup.split(`"${from}"`).join(`"${to}"`);
+        markup = rewritePresets(markup, presetMappings);
       }
       // 4. Create on the target through the validated paths.
       const doc = parse(ensurePlaceholder(markup));

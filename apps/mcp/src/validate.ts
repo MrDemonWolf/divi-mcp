@@ -160,18 +160,30 @@ export function validate(doc: Block[], catalog: Catalog): Issue[] {
   return issues;
 }
 
-/** Errors in `after` that `before` did not already have (by code + module). */
+/**
+ * Errors in `after` that `before` did not already have. An error at the same
+ * path with the same code, module and message is the old one. Edits shift
+ * paths, so what is left over is then matched by code, module and message
+ * alone, each old error absorbing at most one new one.
+ */
 export function newErrors(before: Issue[], after: Issue[]): Issue[] {
-  const key = (i: Issue) => `${i.code}|${i.module}`;
-  const seen = new Map<string, number>();
-  for (const i of before) if (i.level === 'error') seen.set(key(i), (seen.get(key(i)) ?? 0) + 1);
-  const added: Issue[] = [];
-  for (const i of after) {
-    if (i.level !== 'error') continue;
-    const n = seen.get(key(i)) ?? 0;
-    if (n > 0) seen.set(key(i), n - 1);
-    else added.push(i);
+  const loose = (i: Issue) => `${i.code}|${i.module}|${i.message}`;
+  const exact = (i: Issue) => `${loose(i)}|${i.path}`;
+  const errs = (xs: Issue[]) => xs.filter((i) => i.level === 'error');
+  const take = (m: Map<string, number>, k: string) => {
+    const n = m.get(k) ?? 0;
+    if (n > 0) m.set(k, n - 1);
+    return n > 0;
+  };
+  const exactSeen = new Map<string, number>();
+  for (const i of errs(before)) exactSeen.set(exact(i), (exactSeen.get(exact(i)) ?? 0) + 1);
+  const unmatchedAfter = errs(after).filter((i) => !take(exactSeen, exact(i)));
+  const looseSeen = new Map<string, number>();
+  for (const i of errs(before)) if ((exactSeen.get(exact(i)) ?? 0) > 0) {
+    exactSeen.set(exact(i), exactSeen.get(exact(i))! - 1);
+    looseSeen.set(loose(i), (looseSeen.get(loose(i)) ?? 0) + 1);
   }
+  const added = unmatchedAfter.filter((i) => !take(looseSeen, loose(i)));
   return added;
 }
 

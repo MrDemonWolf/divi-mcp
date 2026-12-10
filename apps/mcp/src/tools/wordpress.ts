@@ -7,11 +7,11 @@
  * media, menus and the site title. Divi layouts stay with the divi_page_*
  * tools, which validate and snapshot every change.
  */
-import { readFile, realpath } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
+import { isAbsolute } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { WpClient } from '../client.js';
+import { fetchMedia, type MediaBytes, readLocalMedia } from '../media-source.js';
 import { type Ctx, json, siteArg, tool } from './util.js';
 
 type Obj = Record<string, unknown>;
@@ -191,13 +191,9 @@ export function registerWordPressTools(server: McpServer, ctx: Ctx): void {
     },
   });
 
-  const MIME: Record<string, string> = {
-    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp',
-    '.avif': 'image/avif', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
-  };
   tool(server, ctx, 'wp_media', {
     description:
-      'Media library. list (search, type), get, upload (from an https URL or a local file path on this computer; returns the id and URL to use in Divi image modules or as featured_media), update (alt text, title, caption).',
+      'Media library. list (search, type), get, upload (from a public https URL, or a local file in an approved folder such as Pictures or Downloads; returns the id and URL to use in Divi image modules or as featured_media), update (alt text, title, caption).',
     inputSchema: {
       ...siteArg,
       action: z.enum(['list', 'get', 'upload', 'update']),
@@ -217,31 +213,11 @@ export function registerWordPressTools(server: McpServer, ctx: Ctx): void {
           return json(slim(await c.core<Obj>('GET', `/wp/v2/media/${a.id}`, undefined, { context: 'edit' })));
         case 'upload': {
           if (!a.source) throw new Error('upload needs source');
-          let bytes: ArrayBuffer;
-          let name: string;
-          let type: string;
-          if (/^https:\/\//i.test(a.source)) {
-            const res = await fetch(a.source, { signal: AbortSignal.timeout(60_000) });
-            if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-            const len = Number(res.headers.get('content-length') ?? 0);
-            if (len > 64 * 1024 * 1024) throw new Error('File is larger than 64 MB');
-            bytes = await res.arrayBuffer();
-            name = basename(new URL(res.url).pathname) || 'upload';
-            type = (res.headers.get('content-type') ?? '').split(';')[0] || MIME[extname(name).toLowerCase()] || 'application/octet-stream';
-          } else if (a.source.startsWith('/')) {
-            // Only media files: never let a page's text talk an agent into
-            // uploading a key or config file from this computer.
-            const real = await realpath(a.source);
-            const mime = MIME[extname(real).toLowerCase()];
-            if (!mime || basename(real).startsWith('.')) throw new Error(`Only media files can be uploaded from disk (${Object.keys(MIME).join(', ')})`);
-            const buf = await readFile(real);
-            bytes = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
-            name = basename(real);
-            type = mime;
-          } else {
-            throw new Error('source must be an https:// URL or an absolute file path');
-          }
-          if (bytes.byteLength > 64 * 1024 * 1024) throw new Error('File is larger than 64 MB');
+          let media: MediaBytes;
+          if (/^https:\/\//i.test(a.source)) media = await fetchMedia(a.source);
+          else if (isAbsolute(a.source)) media = await readLocalMedia(a.source);
+          else throw new Error('source must be an https:// URL or an absolute file path');
+          const { bytes, name, type } = media;
           const up = await c.uploadMedia(bytes, name, type);
           if (a.fields && Object.keys(a.fields).length) await c.core('POST', `/wp/v2/media/${up.id}`, a.fields);
           return json({ id: up.id, url: up.source_url });

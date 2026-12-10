@@ -15,6 +15,6 @@ examples/streamer/run.sh ~/Sites/divi-mcp-test http://divi-mcp-test.local
   `divi_seo`, then validates each layout.
 - `screenshot.mjs` captures desktop and phone shots through Chrome DevTools.
 
-Brand artwork is © Nathanial Henniges, all rights reserved (see the root
+Brand artwork is © 2026 MrDemonWolf, Inc., all rights reserved (see the root
 LICENSE). The Twitch player is not embedded: Twitch requires an HTTPS parent
 site, and the local test site is plain http.

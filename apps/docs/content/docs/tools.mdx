@@ -268,7 +268,10 @@ Categories, tags and other taxonomies. `list` (with `search`), `create`, `update
 | `upload` | From an `https://` URL or an absolute local file path. Returns the id and URL for a Divi image module or `featured_media`. |
 | `update` | Alt text, title, caption |
 
-Local uploads accept media files only: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.avif`, `.svg`, `.pdf`, `.mp4`, `.mp3`. Hidden files are refused, so a page's text cannot talk an agent into uploading something else from your disk. Uploads are capped at 64 MB.
+Uploads accept media only: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.avif`, `.pdf`, `.mp4`, `.mp3`. SVG is refused because it can carry script. Uploads are capped at 64 MB.
+
+- **Local files** must sit in an approved folder: Pictures, Downloads, Desktop, Movies or Music in your home folder. Set `DIVI_MCP_UPLOAD_DIRS` (folders separated by `:`) to use a different list. Hidden files and folders are refused, so a page's text cannot talk an agent into uploading something else from your disk.
+- **URLs** must be `https`. Every redirect is checked again, and addresses on your own machine or private network are refused.
 
 ### wp_menus
 

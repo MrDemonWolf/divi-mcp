@@ -59,7 +59,7 @@ the file docblock). Brand art is excluded from the GPL (see `NOTICE`).
   adding a tool; put new areas behind a toolset (`DIVI_MCP_TOOLSETS`).
 - **Every permission_callback checks a real capability**; per-post routes check
   `edit_post` for that post.
-- The divi-mcp logo lives in `assets/logo/` (SVG source; PNGs rendered from it, concept generated with Codex image gen and redrawn as vector). Plugin icons are `divi-mcp-mark-512.png`. MrDemonWolf mascot art (examples only) comes byte-for-byte from `../website/apps/website/public/brand/kit/`. Brand art is © Nathanial Henniges, all rights reserved, outside the MIT/GPL licenses.
+- The divi-mcp logo lives in `assets/logo/` (SVG source; PNGs rendered from it, concept generated with Codex image gen and redrawn as vector). Plugin icons are `divi-mcp-mark-512.png`. MrDemonWolf mascot art (examples only) comes byte-for-byte from `../website/apps/website/public/brand/kit/`. Brand art is © 2026 MrDemonWolf, Inc., all rights reserved, outside the MIT/GPL licenses.
 - **Uninstall must stay clean.** Anything new the plugin stores (option, meta, table, cron) gets removed in `uninstall.php` and checked in the e2e "uninstall leaves nothing behind" step. The website repo proves this with `scripts/wp-fingerprint.sh`.
 - The real Divi site is `mrdemonwolf.local` (LocalWP, see `../website/docs/migration/DIVI-MCP.md`). Test on wp-env; touch LocalWP only when Nathanial asks.
 - Never commit `.local/` (Divi zip contents, app passwords).
