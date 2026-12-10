@@ -39,6 +39,49 @@ final class Divi {
 		}
 	}
 
+	/**
+	 * Refuse content that would place a global Library item (component) inside
+	 * itself. Divi's own save runs the same check; without it the page would
+	 * recurse on render.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function check_reference_cycle( int $post_id, string $content ) {
+		$is_template = array( '\ET\Builder\Packages\GlobalLayout\GlobalLayout', 'is_global_layout_template' );
+		$has_cycle   = array( '\ET\Builder\Packages\GlobalLayout\GlobalLayout', 'has_component_reference_cycle' );
+		if ( is_callable( $is_template ) && is_callable( $has_cycle ) && $is_template( $post_id ) && $has_cycle( $post_id, $content ) ) {
+			return new \WP_Error( 'mdw_dmcp_reference_cycle', 'A global Library item cannot be placed inside itself.', array( 'status' => 400 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Run the hooks Divi's Visual Builder runs around a save, so Divi and
+	 * plugins that listen to them (Display Conditions tracking, Loop id
+	 * de-duplication, Theme Builder post cache, blog excerpt caches,
+	 * WooCommerce layout meta) see an MCP edit the same as a builder save.
+	 * Call it after the new content is stored and verified.
+	 */
+	public static function saved( int $post_id ): void {
+		// The builder drops the saving user's autosave so it never offers to
+		// "restore" content older than what was just saved.
+		$autosave = wp_get_post_autosave( $post_id, get_current_user_id() );
+		if ( $autosave ) {
+			wp_delete_post_revision( $autosave->ID );
+		}
+		$context = array(
+			'mainLoopType'         => 'singular',
+			'mainLoopSettingsData' => null,
+		);
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Divi's own hooks, fired the way its builder fires them.
+		do_action( 'et_save_post', $post_id );
+		do_action( 'divi_visual_builder_rest_save_post', $post_id, $context );
+		update_post_meta( $post_id, '_et_pb_show_page_creation', 'off' );
+		do_action( 'et_update_post', $post_id );
+		do_action( 'divi_visual_builder_rest_update_post', $post_id );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+	}
+
 	/** Divi meta that a snapshot must carry so a restore is complete. */
 	public static function meta_keys(): array {
 		return array( '_et_pb_use_builder', '_et_pb_use_divi_5', '_et_pb_page_layout', '_et_pb_built_for_post_type' );

@@ -9,7 +9,7 @@
  *
  * @wordpress-plugin
  * Plugin Name:       MCP Bridge for Divi
- * Plugin URI:        https://github.com/MrDemonWolf/divi-mcp
+ * Plugin URI:        https://github.com/MrDemonWolf/mcp-for-divi
  * Description:       Thin, safe REST bridge for the divi-mcp server: checksum-guarded writes, automatic snapshots, read-back verification and Divi's own cache flush.
  * Version:           0.5.0
  * Requires at least: 6.5
@@ -19,7 +19,7 @@
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       mcp-bridge-for-divi
- * Update URI:        https://github.com/MrDemonWolf/divi-mcp
+ * Update URI:        https://github.com/MrDemonWolf/mcp-for-divi
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free

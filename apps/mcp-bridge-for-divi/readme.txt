@@ -38,7 +38,7 @@ affiliated with or endorsed by Elegant Themes.
 
 == Installation ==
 
-1. Download mcp-bridge-for-divi-<version>.zip from the latest GitHub release: https://github.com/MrDemonWolf/divi-mcp/releases/latest
+1. Download mcp-bridge-for-divi-<version>.zip from the latest GitHub release: https://github.com/MrDemonWolf/mcp-for-divi/releases/latest
 2. In WordPress go to Plugins → Add New → Upload Plugin, choose the zip, then activate it on a site running Divi 5.
 3. Create an Application Password under Users → Profile.
 4. Add the site to the divi-mcp server's sites.json.

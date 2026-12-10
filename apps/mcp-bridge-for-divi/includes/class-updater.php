@@ -22,8 +22,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Updater {
 
-	const UPDATE_URI = 'https://github.com/MrDemonWolf/divi-mcp';
-	const API_URL    = 'https://api.github.com/repos/MrDemonWolf/divi-mcp/releases/latest';
+	const UPDATE_URI = 'https://github.com/MrDemonWolf/mcp-for-divi';
+	const API_URL    = 'https://api.github.com/repos/MrDemonWolf/mcp-for-divi/releases/latest';
 	const CACHE_KEY  = 'mdw_dmcp_github_release';
 	const SLUG       = 'mcp-bridge-for-divi';
 
@@ -84,7 +84,9 @@ final class Updater {
 			}
 			$package = is_string( $asset['browser_download_url'] ?? null ) ? $asset['browser_download_url'] : '';
 			$parts   = wp_parse_url( $package );
-			if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' ) || 'github.com' !== ( $parts['host'] ?? '' ) ) {
+			// Only this repository's own release assets.
+			if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' ) || 'github.com' !== ( $parts['host'] ?? '' )
+				|| ! str_starts_with( $parts['path'] ?? '', '/MrDemonWolf/mcp-for-divi/releases/download/' ) ) {
 				return null;
 			}
 			return array(

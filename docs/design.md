@@ -136,14 +136,14 @@ The plugin serves Divi's own catalog (`ModuleRegistration::get_all_core_modules_
 - `divi_transfer` plans and applies page or header/body/footer copies between configured sites, carrying `gcid-*`/`gvid-*` tokens and source-hosted images (re-uploaded through core `/wp/v2/media`). Missing presets block unless explicitly dropped. Verified both directions between MySQL and SQLite.
 - `plugin/skills/divi-mcp/SKILL.md`: the extended guidance, also Gemini's context file.
 
-**Next: correctness**
-- Save through Divi's own path, like the Visual Builder.
-- Save through Divi's `SavingUtility::prepare_content_for_db()` and the `divi_visual_builder_rest_*` save hooks, like the Visual Builder does.
-- Global-layout guard: refuse a write that changes `divi/global-layout` wrappers.
-
-**Then: the Pro-style extras**
-- **Preset writes:** `GlobalPreset::save_data()` with `process_presets_for_import()` remapping, so transfers can carry presets too.
-- **Remote HTTP + OAuth** endpoint inside the plugin, for Claude/ChatGPT directory listing.
+**Done after 0.5.0: builder-faithful saves and safety**
+- Every write runs the hooks Divi's Visual Builder runs around a save (`SyncToServerController::update`): `et_save_post` and `divi_visual_builder_rest_save_post` (Display Conditions tracking, Loop id de-duplication, Theme Builder post cache, blog excerpt caches, WooCommerce layout meta), then `et_update_post` and `divi_visual_builder_rest_update_post`. It drops the saving user's autosave and sets `_et_pb_show_page_creation` off, as the builder does (`Divi::saved()`).
+- `SavingUtility::prepare_content_for_db()` is not called: for users with `unfiltered_html` it returns the content unchanged, and for users without it, WordPress's own filters already change the markup, which the read-back check catches and reverts.
+- The plugin validates every non-restore write itself (`Rest::check_content()`: PHP validator plus Divi's component reference-cycle check), so direct REST and remote MCP callers get the same refusals as the Node server. Restores and verbatim duplicates skip validation so undo always works.
+- Global-layout guard: edits refuse `set_attrs`, `insert` and `move` into a `divi/global-layout` link; detaching (remove/replace) still works.
+- New pages, copies and Library items are created as drafts and only get their requested status after the content is stored and verified. SEO writes and SEO restores share a per-post lock. The SQLite write lock takes over an expired row with one conditional `UPDATE`.
+- REST routes declare typed `args`; the updater accepts only this repository's release assets.
+- Remote HTTP is done through the MCP Adapter (above). OAuth waits for the adapter (upstream PR #437).
 
 **Not planned:** FluentCart tools.
 
@@ -196,5 +196,5 @@ on OAuth from the MCP Adapter.
 
 ## Open questions
 
-- Pages built in the Visual Builder after our edit: open one in the VB to confirm it loads clean (not yet checked in a browser).
+- Pages built in the Visual Builder after our edit: open one in the VB to confirm it loads clean (the save hooks and autosave cleanup now match the builder; still not checked in a browser).
 - Whether to publish to npm / the MrDemonWolf GitHub org, and the final public name ("Divi" is Elegant Themes' trademark: use "for Divi" phrasing).

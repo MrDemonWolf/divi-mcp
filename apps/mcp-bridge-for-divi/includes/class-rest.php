@@ -52,7 +52,65 @@ final class Rest {
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
 	}
 
+	/**
+	 * Argument types WordPress enforces before a callback runs, so a wrong
+	 * type is a 400 instead of a loose cast.
+	 */
+	private const ARGS = array(
+		'id'                => array(
+			'type'    => 'integer',
+			'minimum' => 1,
+		),
+		'post_id'           => array( 'type' => 'integer' ),
+		'content'           => array( 'type' => 'string' ),
+		'expected_checksum' => array(
+			'type'    => 'string',
+			'pattern' => '^[0-9a-f]{64}$',
+		),
+		'reason'            => array( 'type' => 'string' ),
+		'title'             => array( 'type' => 'string' ),
+		'name'              => array( 'type' => 'string' ),
+		'type'              => array( 'type' => 'string' ),
+		'status'            => array(
+			'type' => 'string',
+			'enum' => array( 'draft', 'publish', 'private', 'pending' ),
+		),
+		'search'            => array( 'type' => 'string' ),
+		'scope'             => array( 'type' => 'string' ),
+		'layout_type'       => array( 'type' => 'string' ),
+		'width'             => array( 'type' => 'string' ),
+		'module'            => array( 'type' => 'string' ),
+		'categories'        => array(
+			'type'  => 'array',
+			'items' => array( 'type' => array( 'string', 'integer' ) ),
+		),
+		'fields'            => array( 'type' => 'object' ),
+	);
+
+	/** Which typed args each callback reads. */
+	private const ROUTE_ARGS = array(
+		'create_post'      => array( 'content', 'title', 'type', 'status' ),
+		'write_post'       => array( 'id', 'content', 'expected_checksum', 'reason' ),
+		'get_post'         => array( 'id' ),
+		'render'           => array( 'id' ),
+		'duplicate'        => array( 'id', 'title', 'status' ),
+		'restore_snapshot' => array( 'id', 'expected_checksum' ),
+		'list_snapshots'   => array( 'post_id' ),
+		'seo_get'          => array( 'id' ),
+		'seo_set'          => array( 'id', 'fields', 'reason' ),
+		'presets_used'     => array( 'id' ),
+		'library_list'     => array( 'type', 'scope', 'search' ),
+		'library_save'     => array( 'content', 'name', 'layout_type', 'scope', 'width', 'module', 'categories' ),
+	);
+
 	private static function route( string $path, string $methods, string $cb, callable $perm ): void {
+		$args = array();
+		foreach ( self::ROUTE_ARGS[ $cb ] ?? array() as $key ) {
+			$args[ $key ] = self::ARGS[ $key ];
+		}
+		if ( in_array( $cb, array( 'write_post', 'create_post', 'library_save' ), true ) ) {
+			$args['content']['required'] = true;
+		}
 		register_rest_route(
 			REST_NS,
 			$path,
@@ -60,6 +118,7 @@ final class Rest {
 				'methods'             => $methods,
 				'callback'            => array( self::class, $cb ),
 				'permission_callback' => $perm,
+				'args'                => $args,
 			)
 		);
 	}
@@ -179,38 +238,41 @@ final class Rest {
 		return defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE;
 	}
 
-	private static function lock( int $id ): bool {
+	/** @param int|string $key Post id, or a scoped key such as "meta_12". */
+	private static function lock( $key ): bool {
 		global $wpdb;
 		if ( ! self::is_sqlite() ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL named lock; no WordPress API exists.
-			return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+			return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$key}" ) );
 		}
 		// add_option() inserts against the unique option_name, so only one
-		// request can claim the row. A lock older than 30 s is treated as stale.
-		$name = "mdw_dmcp_lock_{$id}";
+		// request can claim the row. A lock past its expiry is taken over with
+		// one conditional UPDATE, so two waiters can never both win it.
+		$name = "mdw_dmcp_lock_{$key}";
 		for ( $i = 0; $i < 50; $i++ ) {
 			if ( add_option( $name, time() + 30, '', false ) ) {
 				return true;
 			}
-			wp_cache_delete( $name, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
-			if ( (int) get_option( $name, 0 ) < time() ) {
-				delete_option( $name );
-				continue;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- atomic compare-and-swap; update_option() would read then write.
+			$taken = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS INTEGER) < %d", (string) ( time() + 30 ), $name, time() ) );
+			if ( 1 === $taken ) {
+				wp_cache_delete( $name, 'options' );
+				return true;
 			}
 			usleep( 200000 );
 		}
 		return false;
 	}
 
-	private static function unlock( int $id ): void {
+	/** @param int|string $key Same key passed to lock(). */
+	private static function unlock( $key ): void {
 		global $wpdb;
 		if ( self::is_sqlite() ) {
-			delete_option( "mdw_dmcp_lock_{$id}" );
+			delete_option( "mdw_dmcp_lock_{$key}" );
 			return;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- releases the named lock above.
-		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', "mdw_dmcp_{$wpdb->prefix}{$key}" ) );
 	}
 
 	/**
@@ -231,8 +293,40 @@ final class Rest {
 	 * Store content, then confirm the stored bytes are exactly what was sent.
 	 * On mismatch, put the previous bytes back and report.
 	 */
+	/**
+	 * Refuse content that adds Divi structure errors, or that puts a global
+	 * Library item inside itself. Runs on every write, so a direct REST call
+	 * or a remote MCP client gets the same checks as the TypeScript server.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function check_content( int $id, string $content, string $previous ) {
+		$cycle = Divi::check_reference_cycle( $id, $content );
+		if ( is_wp_error( $cycle ) ) {
+			return $cycle;
+		}
+		try {
+			$after = Blocks::parse( $content );
+		} catch ( \InvalidArgumentException $e ) {
+			return new WP_Error( 'mdw_dmcp_parse', 'Refused: the markup does not parse (nothing was saved). ' . $e->getMessage(), array( 'status' => 422 ) );
+		}
+		try {
+			$before = '' === $previous ? null : Blocks::parse( $previous );
+		} catch ( \InvalidArgumentException $e ) {
+			$before = null; // Existing content is already broken; judge the new content on its own.
+		}
+		$guard = Validator::guard( $before, $after );
+		return is_wp_error( $guard ) ? $guard : true;
+	}
+
 	/** @return true|WP_Error */
-	private static function store( int $id, string $content, string $previous ) {
+	private static function store( int $id, string $content, string $previous, bool $check = true ) {
+		if ( $check ) {
+			$ok = self::check_content( $id, $content, $previous );
+			if ( is_wp_error( $ok ) ) {
+				return $ok;
+			}
+		}
 		$result = wp_update_post(
 			wp_slash(
 				array(
@@ -263,6 +357,7 @@ final class Rest {
 				)
 			);
 		}
+		Divi::saved( $id );
 		return true;
 	}
 
@@ -279,7 +374,7 @@ final class Rest {
 
 	/** Shared guarded-write path for writes and restores. */
 	/** @return array<string,mixed>|WP_Error */
-	private static function guarded_write( int $id, string $content, string $expected, string $reason, ?callable $after = null ) {
+	private static function guarded_write( int $id, string $content, string $expected, string $reason, ?callable $after = null, bool $check = true ) {
 		if ( ! self::lock( $id ) ) {
 			return new WP_Error( 'mdw_dmcp_locked', 'Another write to this post is in progress', array( 'status' => 409 ) );
 		}
@@ -303,7 +398,7 @@ final class Rest {
 			if ( is_wp_error( $snapshot_id ) ) {
 				return $snapshot_id;
 			}
-			$stored = self::store( $id, $content, $current );
+			$stored = self::store( $id, $content, $current, $check );
 			if ( is_wp_error( $stored ) ) {
 				wp_delete_post( $snapshot_id, true );
 				return $stored;
@@ -396,7 +491,9 @@ final class Rest {
 				array(
 					'post_type'     => (string) self::param( $r, 'type', 'page' ),
 					'post_title'    => sanitize_text_field( (string) $r['title'] ),
-					'post_status'   => $status,
+					// Draft until the content is stored and verified, so a
+					// visitor never sees an empty published page.
+					'post_status'   => 'draft',
 					'post_content'  => '',
 					// "blank" would hide the Theme Builder header and footer.
 					'page_template' => 'page' === self::param( $r, 'type', 'page' ) ? 'default' : '',
@@ -411,6 +508,19 @@ final class Rest {
 		if ( is_wp_error( $stored ) ) {
 			wp_delete_post( $id, true );
 			return $stored;
+		}
+		if ( 'draft' !== $status ) {
+			// wp_update_post (not wp_publish_post) so WordPress also assigns the slug.
+			$changed = wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => $status,
+				),
+				true
+			);
+			if ( is_wp_error( $changed ) ) {
+				return $changed;
+			}
 		}
 		Divi::flush( $id );
 		return self::write_result( $id, null );
@@ -433,15 +543,24 @@ final class Rest {
 			if ( $provider && ! Seo::can_edit_advanced( $provider['id'] ) ) {
 				return new WP_Error( 'mdw_dmcp_seo_forbidden', 'Restoring SEO fields (which include canonical and noindex) needs the SEO plugin\'s advanced-settings permission.', array( 'status' => 403 ) );
 			}
-			// A meta snapshot (SEO fields): snapshot the current values, then put the old ones back.
-			$undo = Snapshots::create_meta( $id, array_keys( $snap['meta'] ), 'before restore of snapshot ' . (int) $r['id'] );
-			if ( is_wp_error( $undo ) ) {
-				return $undo;
+			// A meta snapshot (SEO fields): snapshot the current values, then put
+			// the old ones back. The meta lock serializes this with seo_set, and
+			// the undo snapshot keeps whatever is overwritten.
+			if ( ! self::lock( "meta_{$id}" ) ) {
+				return new WP_Error( 'mdw_dmcp_locked', 'Another SEO change to this post is in progress', array( 'status' => 409 ) );
 			}
-			foreach ( $snap['meta'] as $key => $value ) {
-				null === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, is_string( $value ) ? wp_slash( $value ) : $value );
+			try {
+				$undo = Snapshots::create_meta( $id, array_keys( $snap['meta'] ), 'before restore of snapshot ' . (int) $r['id'] );
+				if ( is_wp_error( $undo ) ) {
+					return $undo;
+				}
+				foreach ( $snap['meta'] as $key => $value ) {
+					null === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, is_string( $value ) ? wp_slash( $value ) : $value );
+				}
+				clean_post_cache( $id );
+			} finally {
+				self::unlock( "meta_{$id}" );
 			}
-			clean_post_cache( $id );
 			return array(
 				'id'          => $id,
 				'kind'        => 'meta',
@@ -460,7 +579,8 @@ final class Rest {
 						'' === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, $value );
 					}
 				}
-			}
+			},
+			false
 		);
 	}
 
@@ -501,7 +621,7 @@ final class Rest {
 				array(
 					'post_type'    => $source->post_type,
 					'post_title'   => $title,
-					'post_status'  => $status,
+					'post_status'  => 'draft', // Status is set once the copy is stored.
 					'post_parent'  => $source->post_parent,
 					'menu_order'   => $source->menu_order,
 					'post_excerpt' => $source->post_excerpt,
@@ -513,7 +633,18 @@ final class Rest {
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
-		$stored = self::store( $id, $content, '' );
+		// A byte-for-byte copy adds no errors the source did not have, so it is
+		// not re-validated (a page with old problems can still be copied).
+		$stored = self::store( $id, $content, '', false );
+		if ( ! is_wp_error( $stored ) && 'draft' !== $status ) {
+			$stored = wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => $status,
+				),
+				true
+			);
+		}
 		if ( is_wp_error( $stored ) ) {
 			wp_delete_post( $id, true );
 			return $stored;
@@ -564,7 +695,7 @@ final class Rest {
 			array(
 				'post_type'    => Library::POST_TYPE,
 				'post_title'   => $title,
-				'post_status'  => 'publish',
+				'post_status'  => 'draft',
 				'post_content' => '',
 			),
 			true
@@ -585,6 +716,17 @@ final class Rest {
 		if ( is_wp_error( $stored ) ) {
 			wp_delete_post( $id, true );
 			return $stored;
+		}
+		$published = wp_update_post(
+			array(
+				'ID'          => $id,
+				'post_status' => 'publish',
+			),
+			true
+		);
+		if ( is_wp_error( $published ) ) {
+			wp_delete_post( $id, true );
+			return $published;
 		}
 		$post = get_post( $id );
 		return self::write_result( $id, null ) + ( $post ? array( 'item' => Library::item( $post ) ) : array() );
@@ -617,8 +759,16 @@ final class Rest {
 		if ( ! is_array( $fields ) || ! $fields ) {
 			return new WP_Error( 'mdw_dmcp_bad_seo_field', 'fields must be an object with at least one of: ' . implode( ', ', Seo::FIELDS ), array( 'status' => 400 ) );
 		}
-		$res = Seo::set( (int) $r['id'], $fields, (string) self::param( $r, 'reason', 'seo update' ) );
-		return is_wp_error( $res ) ? $res : array( 'id' => (int) $r['id'] ) + $res;
+		$id = (int) $r['id'];
+		if ( ! self::lock( "meta_{$id}" ) ) {
+			return new WP_Error( 'mdw_dmcp_locked', 'Another SEO change to this post is in progress', array( 'status' => 409 ) );
+		}
+		try {
+			$res = Seo::set( $id, $fields, (string) self::param( $r, 'reason', 'seo update' ) );
+		} finally {
+			self::unlock( "meta_{$id}" );
+		}
+		return is_wp_error( $res ) ? $res : array( 'id' => $id ) + $res;
 	}
 
 	/** @return array<string,mixed>|WP_Error */

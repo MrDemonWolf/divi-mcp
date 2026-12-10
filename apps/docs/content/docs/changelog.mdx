@@ -12,6 +12,12 @@ The server and the WordPress plugin share one version number. These notes come f
 - WordPress tools: a new `wordpress` toolset (on by default) with `wp_site`, `wp_content`, `wp_terms`, `wp_media` and `wp_menus`, over core WordPress REST. Divi layout content is refused there and stays with the `divi_page_*` tools.
 - Updates: the plugin updates itself from GitHub Releases on the Plugins screen. Only release zips from github.com are accepted; drafts and prereleases are ignored. `build-plugin-zip.sh --wporg` builds a WordPress.org variant without the updater.
 - The whole repository is now licensed GPL-3.0-or-later.
+- Remote MCP: with the WordPress MCP Adapter plugin (0.7.2) active, connect over HTTP at `/wp-json/mdw-divi-mcp/v1/mcp` with an application password. See [Remote](/docs/remote).
+- Saves now run the same Divi hooks as the Visual Builder (Display Conditions, Loop ids, Theme Builder cache, excerpt caches, WooCommerce) and clear the saving user's autosave, so the builder never offers to restore older content.
+- The plugin checks structure itself on every write, so direct REST and remote callers get the same refusals. A global Library item can't be placed inside itself, and edits can't change or nest inside a global Library link.
+- New pages, copies and Library items stay drafts until their content is stored and verified. SEO changes and SEO restores no longer race.
+- Media uploads: URLs must be public https (every redirect checked, media types only, 64 MB cap while downloading). Local files must come from an approved folder (`DIVI_MCP_UPLOAD_DIRS`). SVG is refused.
+- Updates only accept release zips from this repository.
 
 ## 0.5.0
 

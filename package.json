@@ -8,7 +8,7 @@
     "build": "bun run --filter @mrdemonwolf/divi-mcp build",
     "check": "bun run --filter @mrdemonwolf/divi-mcp check",
     "docs:dev": "bun run --cwd apps/docs dev",
-    "docs:build": "NEXT_PUBLIC_BASE_PATH=/divi-mcp bun run --cwd apps/docs build",
+    "docs:build": "NEXT_PUBLIC_BASE_PATH=/mcp-for-divi bun run --cwd apps/docs build",
     "wp:up": "scripts/dev-wp.sh up",
     "wp:down": "scripts/dev-wp.sh down",
     "e2e": "DIVI_MCP_CONFIG=$PWD/.local/sites.json bun run --filter @mrdemonwolf/divi-mcp e2e",

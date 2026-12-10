@@ -34,7 +34,7 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Getting Started
 
-1. Install the WordPress plugin: download `mcp-bridge-for-divi-<version>.zip` from the [latest release](https://github.com/MrDemonWolf/divi-mcp/releases/latest), upload it under Plugins → Add New → Upload Plugin, and activate it. Later updates show up on the Plugins screen like any other plugin.
+1. Install the WordPress plugin: download `mcp-bridge-for-divi-<version>.zip` from the [latest release](https://github.com/MrDemonWolf/mcp-for-divi/releases/latest), upload it under Plugins → Add New → Upload Plugin, and activate it. Later updates show up on the Plugins screen like any other plugin.
 2. Create an Application Password: WP Admin → Users → Profile.
 3. Install the AI side:
 
@@ -48,7 +48,7 @@ affiliated with or endorsed by Elegant Themes.
    codex plugin add divi-mcp@mrdemonwolf
 
    # Gemini CLI
-   gemini extensions install https://github.com/MrDemonWolf/divi-mcp
+   gemini extensions install https://github.com/MrDemonWolf/mcp-for-divi
    ```
 
 4. Save the password in your keychain and add the site to `~/.config/divi-mcp/sites.json` (steps in [`plugin/README.md`](plugin/README.md)). Until then the server offers one tool, `divi_setup`, that prints the steps.

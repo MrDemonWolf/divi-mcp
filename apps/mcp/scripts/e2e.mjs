@@ -279,10 +279,13 @@ if (!process.env.E2E_NO_WPCLI) {
   ok(wp('post', 'meta', 'get', String(id), '_wp_page_template') === 'default', 'new page uses the default template (Theme Builder header/footer show)');
 
   wp('post', 'meta', 'update', String(id), '_divi_dynamic_assets_cached_modules', 'stale');
+  wp('post', 'meta', 'update', String(id), '_et_pb_first_image', 'stale');
   const cur = checksumOf((await call('divi_page_get', { id })).text);
   const edited = await call('divi_page_edit', { id, checksum: cur, ops: [{ op: 'set_attrs', path: '0.0.0.0.0', patch: { module: { meta: { adminLabel: { desktop: { value: 'Heading (cache check)' } } } } } }] });
   ok(!edited.error && edited.json?.snapshot_id, 'cache-check edit saved');
   ok(wp('post', 'meta', 'list', String(id), '--keys=_divi_dynamic_assets_cached_modules', '--format=count') === '0', 'a write clears Divi\'s dynamic-assets module cache');
+  ok(!wp('post', 'meta', 'list', String(id), '--keys=_et_pb_first_image', '--fields=meta_value', '--format=csv').includes('stale'), 'a write runs Divi\'s save hooks (et_save_post cleared the first-image cache)');
+  ok(wp('post', 'meta', 'get', String(id), '_et_pb_show_page_creation') === 'off', 'a write marks the page as saved, like the builder does');
 
   const project = await call('divi_page_create', { title: 'divi-mcp e2e project', markup, type: 'project' });
   ok(!project.error && project.json?.id, `Divi project created (#${project.json?.id})`);
@@ -309,6 +312,12 @@ if (!process.env.E2E_NO_WPCLI) {
   ok((await rest('e2e_contrib', coPass, 'POST', '/posts', { title: 'x', type: 'post', status: 'private', content: '' })) === 403, 'a Contributor cannot create private posts');
   const seoProvider = (await call('divi_seo', { action: 'get', id })).json?.[0]?.provider;
   if (seoProvider) ok((await rest('e2e_editor', edPass, 'PUT', `/posts/${id}/seo`, { fields: { noindex: true } })) === 200, 'an Editor (edit_others_posts) may set noindex');
+  ok((await rest('e2e_editor', edPass, 'PUT', `/posts/${id}`, { content: '', expected_checksum: 'not-a-checksum' })) === 400, 'REST arguments are type-checked (a malformed checksum is a 400)');
+  const broken = await (async () => {
+    const got = await fetch(`${site}/?rest_route=/mdw-divi-mcp/v1/posts/${id}`, { headers: { Authorization: 'Basic ' + Buffer.from(`e2e_editor:${edPass}`).toString('base64') } }).then((r) => r.json());
+    return rest('e2e_editor', edPass, 'PUT', `/posts/${id}`, { content: got.content + '<!-- wp:divi/text {"builderVersion":"5.18.2"} /-->', expected_checksum: got.checksum });
+  })();
+  ok(broken === 422, `a direct REST write that breaks the structure is refused by the plugin itself (${broken})`);
   wp('user', 'delete', 'e2e_editor', '--yes', '--reassign=1');
   wp('user', 'delete', 'e2e_contrib', '--yes', '--reassign=1');
   if (seoProvider) await call('divi_seo', { action: 'set', id, fields: { noindex: false } });
@@ -316,12 +325,13 @@ if (!process.env.E2E_NO_WPCLI) {
   // --- GitHub updater: a newer release shows on the Plugins screen; bad assets never do ---
   const upd = wp('eval', `
     $u = 'MrDemonWolf\\\\DiviMcp\\\\Updater';
-    $url = 'https://github.com/MrDemonWolf/divi-mcp/releases/download/v9.9.9/mcp-bridge-for-divi-9.9.9.zip';
+    $url = 'https://github.com/MrDemonWolf/mcp-for-divi/releases/download/v9.9.9/mcp-bridge-for-divi-9.9.9.zip';
     $ok = ['tag_name' => 'v9.9.9', 'assets' => [['name' => 'mcp-bridge-for-divi-9.9.9.zip', 'browser_download_url' => $url]]];
     $host = $ok; $host['assets'][0]['browser_download_url'] = 'https://example.test/x.zip';
     $pre = $ok; $pre['prerelease'] = true;
     $name = $ok; $name['assets'][0]['name'] = 'other.zip';
-    $rejects = null === $u::parse_release($host) && null === $u::parse_release($pre) && null === $u::parse_release($name);
+    $repo = $ok; $repo['assets'][0]['browser_download_url'] = 'https://github.com/someone/else/releases/download/v9.9.9/mcp-bridge-for-divi-9.9.9.zip';
+    $rejects = null === $u::parse_release($host) && null === $u::parse_release($pre) && null === $u::parse_release($name) && null === $u::parse_release($repo);
     set_site_transient('mdw_dmcp_github_release', $u::parse_release($ok), 600);
     delete_site_transient('update_plugins'); wp_update_plugins();
     $r = get_site_transient('update_plugins')->response['mcp-bridge-for-divi/mcp-bridge-for-divi.php'] ?? null;

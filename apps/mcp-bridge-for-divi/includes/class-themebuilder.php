@@ -149,6 +149,12 @@ final class ThemeBuilder {
 				continue;
 			}
 			if ( isset( $spec['markup'] ) ) {
+				// Same structure checks as every other write, for direct REST and remote callers.
+				$ok = Rest::check_content( 0, (string) $spec['markup'], '' );
+				if ( is_wp_error( $ok ) ) {
+					self::rollback( $created );
+					return $ok;
+				}
 				$layout_id = et_theme_builder_insert_layout(
 					array(
 						'post_type'    => $post_type,
@@ -166,6 +172,7 @@ final class ThemeBuilder {
 					return new WP_Error( 'mdw_dmcp_readback_mismatch', "The {$area} markup was changed by a content filter on save, so nothing was created.", array( 'status' => 422 ) );
 				}
 				Divi::mark_divi5( $layout_id );
+				Divi::saved( $layout_id );
 				$created[]                    = $layout_id;
 				$template['layouts'][ $area ] = array(
 					'id'      => $layout_id,

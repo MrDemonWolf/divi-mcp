@@ -73,7 +73,7 @@ The e2e job needs the `DIVI_ZIP_URL` repository secret: a private, expiring down
 cd apps/docs
 bun install
 bun run dev                                   # http://localhost:3000
-NEXT_PUBLIC_BASE_PATH=/divi-mcp bun run build # static export to out/
+NEXT_PUBLIC_BASE_PATH=/mcp-for-divi bun run build # static export to out/
 ```
 
 Pages are MDX in `apps/docs/content/docs/`; `meta.json` sets the sidebar order.

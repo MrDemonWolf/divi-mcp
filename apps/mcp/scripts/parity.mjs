@@ -117,8 +117,14 @@ const fixtures = [
 
 const ids = [];
 const created = []; // deleted again at the end
+// Seed through core REST: the bridge itself now refuses broken structure,
+// and several fixtures are broken on purpose.
+const seed = async (title, content) => {
+  const r = await wp.core('POST', '/wp/v2/pages', { title, status: 'draft', content }, { _fields: 'id' }); // _fields skips rendering the (broken) content
+  return { id: r.id };
+};
 for (const [name, content] of fixtures) {
-  const r = await wp.createPost({ title: `divi-mcp parity ${name}`, type: 'page', status: 'draft', content });
+  const r = await seed(`divi-mcp parity ${name}`, content);
   ids.push([`fixture: ${name}`, r.id]);
   created.push(r.id);
 }
@@ -127,7 +133,7 @@ if (process.env.PARITY_IMPORT) {
   const pick = [...(await src.listPosts({ type: 'page', per_page: 5 })).items, ...(await src.listPosts({ type: 'et_header_layout', per_page: 2 })).items, ...(await src.listPosts({ type: 'et_footer_layout', per_page: 2 })).items];
   for (const p of pick) {
     const full = await src.getPost(p.id);
-    const r = await wp.createPost({ title: `divi-mcp parity import ${p.title}`, type: 'page', status: 'draft', content: full.content });
+    const r = await seed(`divi-mcp parity import ${p.title}`, full.content);
     created.push(r.id);
     ids.push([`imported from ${process.env.PARITY_IMPORT}: ${p.type} "${p.title}"`, r.id]);
   }
