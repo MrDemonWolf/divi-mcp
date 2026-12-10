@@ -231,6 +231,9 @@ final class Abilities {
 		if ( ! Rest::can_edit_snapshot_parent( Tools::req( array( 'post_id' => (int) ( $a['id'] ?? 0 ) ) ) ) ) {
 			return false;
 		}
+		if ( isset( $a['preview'] ) && ! Rest::can_restore( Tools::req( array( 'id' => (int) $a['preview'] ) ) ) ) {
+			return false;
+		}
 		return ! isset( $a['restore'] ) || Rest::can_restore( Tools::req( array( 'id' => (int) $a['restore'] ) ) );
 	}
 
@@ -566,10 +569,11 @@ final class Abilities {
 			),
 			'divi-mcp/snapshots'     => array(
 				'label'       => 'Snapshots',
-				'description' => 'List a page\'s automatic snapshots (kind "content" for page edits, "meta" for SEO changes), or restore one. Content restores need the page\'s current checksum; SEO restores do not. A restore is itself snapshotted, so it can be undone.',
+				'description' => 'List a page\'s automatic snapshots (kind "content" for page edits, "meta" for SEO changes), preview a restore, or restore one. preview=<snapshot id> changes nothing: it shows the blocks a restore would remove and add, structure errors before and after, and restore_with (the args for the restore, including the checksum, so the restore fails if the page changes after review). Content restores need the page\'s current checksum; SEO restores do not. A restore is itself snapshotted, so it can be undone.',
 				'input'       => self::obj(
 					array(
 						'id'       => self::int( 'Page id, or 0 for site-wide design snapshots' ),
+						'preview'  => self::int( 'Snapshot id to preview a restore of (changes nothing)' ),
 						'restore'  => self::int( 'Snapshot id to restore' ),
 						'checksum' => self::str( 'Current page checksum, required with restore' ),
 					),

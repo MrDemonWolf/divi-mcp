@@ -113,6 +113,8 @@ ok((await checksumOf(id)) === c2, 'the refused edit saved nothing');
 
 const snaps = await call('snapshots', { id });
 ok(snaps.json?.snapshots?.length === 1, `${snaps.json?.snapshots?.length} snapshot listed`);
+const pv = await call('snapshots', { id, preview: snaps.json?.snapshots?.[0]?.id });
+ok(!pv.error && pv.json?.restore_with?.checksum === c2 && Array.isArray(pv.json?.would_add), 'restore preview over HTTP returns the plan and the checksum to restore with');
 const restored = await call('snapshots', { id, restore: snaps.json?.snapshots?.[0]?.id, checksum: c2 });
 ok(!restored.error && restored.json?.checksum === c1, 'restore brings back the original checksum');
 ok((await call('page-get', { id, view: 'markup' })).json?.text === original, 'restored markup is byte-for-byte the original');

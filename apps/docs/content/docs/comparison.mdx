@@ -13,6 +13,7 @@ We built divi-mcp after using DiviOps as a reference. The DiviOps figures below 
 | Editing | Raw markup and string search for sections | JSON tree with path-addressed operations |
 | Concurrency | Checksum optional; section tools have none | Checksum required on every write, plus a per-post lock |
 | Snapshots | Opt-in, never pruned (pruning is Pro) | Every write; pruned daily (25 per post or 30 days, at least 5 kept) |
+| Restore planning | Pro ("Plan a restore") | Included: a preview lists what would change and gives a checksum-bound restore; every restore is itself snapshotted |
 | Global writes | Raw `update_option`, skipping Divi's lock and CSS flush | Divi's `GlobalData` and `GlobalPreset` APIs |
 | Cache flush | Hard-coded `et-cache` glob plus a double post write | Divi's `ET_Core_PageResource` API |
 | Header and footer between sites | Pro; no remapping of colors, presets or variables | Carries its design tokens, presets and images, and remaps them |

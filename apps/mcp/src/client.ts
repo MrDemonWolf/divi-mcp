@@ -183,6 +183,9 @@ export class WpClient {
   listSnapshots(postId: number) {
     return this.request<Snapshot[]>('GET', '/snapshots', undefined, { post_id: postId });
   }
+  previewSnapshot(id: number) {
+    return this.request<Record<string, unknown>>('GET', `/snapshots/${id}/preview`);
+  }
   restoreSnapshot(id: number, expectedChecksum?: string) {
     return this.request<WriteResult>('POST', `/snapshots/${id}/restore`, { expected_checksum: expectedChecksum });
   }

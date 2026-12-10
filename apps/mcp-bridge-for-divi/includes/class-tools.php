@@ -427,8 +427,15 @@ final class Tools {
 	 * @return array<string, mixed>|WP_Error
 	 */
 	public static function snapshots( array $a ) {
-		$id    = (int) $a['id'];
-		$list  = Rest::list_snapshots( self::req( array( 'post_id' => $id ) ) );
+		$id   = (int) $a['id'];
+		$list = Rest::list_snapshots( self::req( array( 'post_id' => $id ) ) );
+		if ( isset( $a['preview'] ) ) {
+			$pid = (int) $a['preview'];
+			if ( ! in_array( $pid, array_map( static fn( $s ) => (int) $s['id'], $list ), true ) ) {
+				return new WP_Error( 'mdw_dmcp_bad_request', "Snapshot $pid does not belong to post $id", array( 'status' => 400 ) );
+			}
+			return Rest::preview_snapshot( self::req( array( 'id' => $pid ) ) );
+		}
 		$which = isset( $a['restore'] ) ? (int) $a['restore'] : null;
 		if ( null === $which ) {
 			return array( 'snapshots' => $list );

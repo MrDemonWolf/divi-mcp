@@ -34,6 +34,7 @@ final class Rest {
 		self::route( "/posts/$id", WP_REST_Server::EDITABLE, 'write_post', array( self::class, 'can_edit_post' ) );
 		self::route( '/snapshots', WP_REST_Server::READABLE, 'list_snapshots', array( self::class, 'can_edit_snapshot_parent' ) );
 		self::route( "/snapshots/$id/restore", WP_REST_Server::CREATABLE, 'restore_snapshot', array( self::class, 'can_restore' ) );
+		self::route( "/snapshots/$id/preview", WP_REST_Server::READABLE, 'preview_snapshot', array( self::class, 'can_restore' ) );
 		self::route( '/design', WP_REST_Server::READABLE, 'design', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/design', WP_REST_Server::EDITABLE, 'design_set', array( Design::class, 'can_manage' ) );
 		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
@@ -95,6 +96,7 @@ final class Rest {
 		'render'           => array( 'id' ),
 		'duplicate'        => array( 'id', 'title', 'status' ),
 		'restore_snapshot' => array( 'id', 'expected_checksum' ),
+		'preview_snapshot' => array( 'id' ),
 		'list_snapshots'   => array( 'post_id' ),
 		'seo_get'          => array( 'id' ),
 		'seo_set'          => array( 'id', 'fields', 'reason' ),
@@ -581,6 +583,109 @@ final class Rest {
 				}
 			},
 			false
+		);
+	}
+
+	/**
+	 * What restoring a snapshot would change, without changing anything.
+	 * For page content: the outline lines that would disappear and appear,
+	 * structure errors before and after, and the checksum to pass to restore,
+	 * so the restore only runs if the page is still the one reviewed.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function preview_snapshot( WP_REST_Request $r ): array {
+		$sid  = (int) $r['id'];
+		$snap = Snapshots::get( $sid );
+		$id   = $snap['post_id'];
+		$out  = array(
+			'snapshot_id' => $sid,
+			'post_id'     => $id,
+			'kind'        => $snap['kind'],
+		);
+		if ( 'design' === $snap['kind'] ) {
+			return $out + array(
+				'restores' => array_keys( $snap['meta'] ),
+				'note'     => 'Restores the site-wide colors, variables and presets saved in this snapshot. The current ones are snapshotted first.',
+			);
+		}
+		if ( 'meta' === $snap['kind'] ) {
+			$changes = array();
+			foreach ( $snap['meta'] as $key => $value ) {
+				$now = get_post_meta( $id, $key, true );
+				if ( (string) $now !== (string) $value ) {
+					$changes[ $key ] = array(
+						'now'   => $now,
+						'after' => $value,
+					);
+				}
+			}
+			return $out + array(
+				'changes' => $changes,
+				'note'    => $changes ? 'Restores these SEO fields. The current values are snapshotted first.' : 'Nothing would change.',
+			);
+		}
+		$current = self::raw_content( $id );
+		$lines   = static function ( string $content ): array {
+			try {
+				$text = Tree::outline( Blocks::parse( $content ) );
+			} catch ( \InvalidArgumentException $e ) {
+				return array( '(markup does not parse)' );
+			}
+			// Paths shift when blocks move; compare what each line shows, not where.
+			return array_map( static fn( $l ) => (string) preg_replace( '/^\s*[\d.]+ /', '', $l ), array_filter( explode( "\n", $text ) ) );
+		};
+		$diff    = static function ( array $a, array $b ): array {
+			$left = array_count_values( $b );
+			$only = array();
+			foreach ( $a as $l ) {
+				if ( ! empty( $left[ $l ] ) ) {
+					--$left[ $l ];
+				} else {
+					$only[] = $l;
+				}
+			}
+			return $only;
+		};
+		$errors  = static function ( string $content ): ?int {
+			$catalog = Validator::catalog();
+			if ( empty( $catalog['modules'] ) ) {
+				return null;
+			}
+			try {
+				$issues = Validator::validate( Blocks::parse( $content ), $catalog );
+			} catch ( \InvalidArgumentException $e ) {
+				return null;
+			}
+			return count( array_filter( $issues, static fn( $i ) => 'error' === $i['level'] ) );
+		};
+		$now     = $lines( $current );
+		$then    = $lines( $snap['content'] );
+		$removed = $diff( $now, $then );
+		$added   = $diff( $then, $now );
+		return $out + array(
+			'checksum'     => Snapshots::checksum( $current ),
+			'identical'    => $current === $snap['content'],
+			'bytes'        => array(
+				'now'   => strlen( $current ),
+				'after' => strlen( $snap['content'] ),
+			),
+			'blocks'       => array(
+				'now'   => count( $now ),
+				'after' => count( $then ),
+			),
+			'errors'       => array(
+				'now'   => $errors( $current ),
+				'after' => $errors( $snap['content'] ),
+			),
+			'would_remove' => array_slice( $removed, 0, 30 ),
+			'would_add'    => array_slice( $added, 0, 30 ),
+			'more_changes' => max( 0, count( $removed ) - 30 ) + max( 0, count( $added ) - 30 ),
+			'restore_with' => array(
+				'restore'  => $sid,
+				'checksum' => Snapshots::checksum( $current ),
+			),
+			'note'         => 'Pass restore_with to restore. It fails if the page changes after this preview, and the current page is snapshotted first, so the restore can be undone.',
 		);
 	}
 

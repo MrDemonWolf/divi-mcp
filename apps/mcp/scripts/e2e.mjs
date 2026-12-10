@@ -81,7 +81,12 @@ ok(html2.includes('Edited by divi-mcp') && html2.includes('A new paragraph') && 
 const snaps = await call('divi_snapshots', { id });
 ok(Array.isArray(snaps.json) && snaps.json.length === 1, `${snaps.json?.length} snapshot listed`);
 
-const restored = await call('divi_snapshots', { id, restore: snaps.json[0].id, checksum: edit.json.checksum });
+const preview = await call('divi_snapshots', { id, preview: snaps.json[0].id });
+const pv = preview.json ?? {};
+ok(!preview.error && pv.restore_with?.checksum === edit.json.checksum && pv.would_add?.some((l) => l.includes('Howl at the moon')) && pv.would_remove?.some((l) => l.includes('Edited by divi-mcp')),
+  'restore preview lists what would come back and what would go, with the checksum to restore with');
+ok(checksumOf((await call('divi_page_get', { id })).text) === edit.json.checksum, 'a restore preview changes nothing');
+const restored = await call('divi_snapshots', { id, ...pv.restore_with });
 ok(!restored.error && restored.json?.checksum === c1, 'restore brings back the exact original bytes');
 
 const html3 = await (await fetch(created.json.link)).text();

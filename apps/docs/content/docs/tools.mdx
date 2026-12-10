@@ -16,7 +16,7 @@ Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,library
 | [`divi_page_edit`](#divi_page_edit) | pages | Write |
 | [`divi_page_write`](#divi_page_write) | pages | Write |
 | [`divi_page_create`](#divi_page_create) | pages | Write |
-| [`divi_snapshots`](#divi_snapshots) | pages | Read, restore |
+| [`divi_snapshots`](#divi_snapshots) | pages | Read, preview, restore |
 | [`divi_design_get`](#divi_design_get) | design | Read |
 | [`divi_design_set`](#divi_design_set) | design | Write |
 | [`divi_presets`](#divi_presets) | design | Read, write |
@@ -127,15 +127,18 @@ New pages use the `default` template, so the Theme Builder header and footer sho
 
 ## divi_snapshots
 
-Lists a page's automatic snapshots, or restores one.
+Lists a page's automatic snapshots, previews a restore, or restores one.
 
 | Param | Values |
 |---|---|
 | `id` | Page id, or `0` for site-wide design snapshots |
+| `preview` | Snapshot id to preview. Changes nothing. |
 | `restore` | Snapshot id to restore |
 | `checksum` | The page's current checksum. Required to restore a content snapshot. |
 
 Snapshots have a kind: `content` for page edits, `meta` for SEO changes, `design` for site-wide colors, variables and presets. SEO and design restores need no checksum. A restore is snapshotted too, so it can be undone.
+
+A preview shows what a restore would do before you commit to it: the blocks that would go and come back, structure errors before and after (or, for SEO snapshots, each field's current and restored value), and `restore_with`, the exact arguments for the restore. Those include the page's checksum, so if anyone edits the page after you review the preview, the restore is refused instead of overwriting their change.
 
 ## divi_design_get
 

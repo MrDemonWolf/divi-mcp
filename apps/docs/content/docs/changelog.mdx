@@ -18,6 +18,8 @@ The server and the WordPress plugin share one version number. These notes come f
 - New pages, copies and Library items stay drafts until their content is stored and verified. SEO changes and SEO restores no longer race.
 - Media uploads: URLs must be public https (every redirect checked, media types only, 64 MB cap while downloading). Local files must come from an approved folder (`DIVI_MCP_UPLOAD_DIRS`). SVG is refused.
 - Updates only accept release zips from this repository.
+- Restore preview: `divi_snapshots preview=<id>` shows what a restore would remove and bring back, plus the checksum-bound arguments to restore with. Nothing changes until you restore.
+- Tests: `bun run e2e:vb` opens an MCP-edited page in the Visual Builder in headless Chrome and checks it loads clean (also in CI).
 
 ## 0.5.0
 
