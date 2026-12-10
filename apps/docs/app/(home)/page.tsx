@@ -101,7 +101,7 @@ const FLOW = [
 const FAQ = [
   {
     q: 'Does it work with Divi 4?',
-    a: 'No. divi-mcp reads and writes Divi 5 block markup. A page still in the Divi 4 format needs to be opened and saved in the Divi 5 builder first, which converts it.',
+    a: 'No. MCP for Divi reads and writes Divi 5 block markup. A page still in the Divi 4 format needs to be opened and saved in the Divi 5 builder first, which converts it.',
   },
   {
     q: 'Can it break my pages?',
@@ -121,7 +121,7 @@ const FAQ = [
   },
   {
     q: 'Does it cost anything?',
-    a: 'No. divi-mcp and the WordPress plugin are free and open source under GPL-3.0-or-later. You need your own Divi 5 license.',
+    a: 'No. MCP for Divi and its WordPress plugin are free and open source under GPL-3.0-or-later. You need your own Divi 5 license.',
   },
 ];
 
@@ -137,7 +137,7 @@ export default function HomePage() {
               <span className="dm-brand-text">You keep every version.</span>
             </h1>
             <p className="dm-hero-lede">
-              divi-mcp lets Claude, Codex and other AI apps change your Divi 5 pages one block at a time. Every change
+              MCP for Divi lets Claude, Codex and other AI apps change your Divi 5 pages one block at a time. Every change
               is checked, saved with a snapshot, and easy to undo.
             </p>
             <div className="dm-actions">

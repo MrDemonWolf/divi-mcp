@@ -28,7 +28,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
             </a>
           </nav>
           <p className="dm-footer-note">
-            Divi is a registered trademark of Elegant Themes, Inc. divi-mcp is not affiliated with or endorsed by
+            Divi is a registered trademark of Elegant Themes, Inc. MCP for Divi is not affiliated with or endorsed by
             Elegant Themes.
           </p>
         </div>

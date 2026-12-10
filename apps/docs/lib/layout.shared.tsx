@@ -12,7 +12,7 @@ export function baseOptions(): BaseLayoutProps {
           {/* Static export with a base path: a plain <img> is simplest for the mark. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={assetPath('/divi-mcp-mark.svg')} alt="" aria-hidden="true" className="h-7 w-7" />
-          <span className="dm-heading text-[1.05rem] text-fd-foreground">divi-mcp</span>
+          <span className="dm-heading text-[1.05rem] text-fd-foreground">MCP for Divi</span>
         </span>
       ),
       url: '/',

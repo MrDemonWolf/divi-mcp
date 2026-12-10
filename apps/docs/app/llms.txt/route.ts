@@ -15,9 +15,9 @@ export async function GET() {
     .trim()
     .replace(/\]\((\/docs[^)]*)\)/g, (_, path: string) => `](${docsPageUrl(path)})`);
 
-  const body = `# divi-mcp
+  const body = `# MCP for Divi (divi-mcp)
 
-> divi-mcp is an MCP server plus a small WordPress plugin (MCP Bridge for Divi) that lets Claude, Codex, Gemini CLI or any MCP client read and edit Divi 5 pages as a tree. Every write is checksum-guarded, snapshotted, validated against Divi's own module catalog and read back. Source: ${repoUrl}
+> MCP for Divi (divi-mcp) is an MCP server plus a small WordPress plugin (MCP Bridge for Divi) that lets Claude, Codex, Gemini CLI or any MCP client read and edit Divi 5 pages as a tree. Every write is checksum-guarded, snapshotted, validated against Divi's own module catalog and read back. Source: ${repoUrl}
 
 ## Full text
 

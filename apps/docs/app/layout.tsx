@@ -12,11 +12,11 @@ const roboto = Roboto({ subsets: ['latin'], weight: ['400', '500', '700'], varia
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' });
 
 const description =
-  'divi-mcp lets Claude, Codex and other AI clients edit Divi 5 pages on your WordPress site safely: tree edits, checksum-guarded writes, automatic snapshots and undo.';
+  'MCP for Divi lets Claude, Codex and other AI clients edit Divi 5 pages on your WordPress site safely: tree edits, checksum-guarded writes, automatic snapshots and undo.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(`${siteUrl}/`),
-  title: { default: 'divi-mcp: safe Divi 5 editing for AI agents', template: '%s | divi-mcp' },
+  title: { default: 'MCP for Divi: safe Divi 5 editing for AI agents', template: '%s | MCP for Divi' },
   description,
   authors: [{ name: 'MrDemonWolf, Inc.' }],
   creator: 'MrDemonWolf, Inc.',
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
       { url: assetPath('/divi-mcp-mark-32.png'), type: 'image/png', sizes: '32x32' },
     ],
   },
-  openGraph: { type: 'website', locale: 'en_US', siteName: 'divi-mcp', description },
+  openGraph: { type: 'website', locale: 'en_US', siteName: 'MCP for Divi', description },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
