@@ -109,13 +109,40 @@ final class Rest {
 		);
 	}
 
+	/** SQLite (WordPress Studio, Playground) has no GET_LOCK; its driver returns junk for it. */
+	private static function is_sqlite(): bool {
+		return defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE;
+	}
+
 	private static function lock( int $id ): bool {
 		global $wpdb;
-		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+		if ( ! self::is_sqlite() ) {
+			return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+		}
+		// add_option() inserts against the unique option_name, so only one
+		// request can claim the row. A lock older than 30 s is treated as stale.
+		$name = "mdw_dmcp_lock_{$id}";
+		for ( $i = 0; $i < 50; $i++ ) {
+			if ( add_option( $name, time() + 30, '', false ) ) {
+				return true;
+			}
+			wp_cache_delete( $name, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+			if ( (int) get_option( $name, 0 ) < time() ) {
+				delete_option( $name );
+				continue;
+			}
+			usleep( 200000 );
+		}
+		return false;
 	}
 
 	private static function unlock( int $id ): void {
 		global $wpdb;
+		if ( self::is_sqlite() ) {
+			delete_option( "mdw_dmcp_lock_{$id}" );
+			return;
+		}
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
 	}
 
