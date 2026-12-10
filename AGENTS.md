@@ -25,6 +25,7 @@ bun run check          # typecheck + unit tests + build (apps/mcp)
 bun run wp:up          # local WP + Divi from ~/Downloads/Divi.zip (DIVI_ZIP to override)
 bun run e2e            # live end-to-end test against the local site
 bun run e2e:remote     # live test of the HTTP endpoint (MCP Adapter); SITE=<profile>, E2E_WP="<wp-cli cmd>"
+bun run e2e:vb         # an MCP-edited page opens clean in the Visual Builder (headless Chrome, wp-env login)
 bun run parity         # PHP port vs TypeScript on the same bytes (needs bun run build)
 bun run bundle         # rebuild plugin/server/index.mjs after any apps/mcp change
 bun run bundle:check   # fails if the committed bundle is stale
@@ -35,7 +36,7 @@ scripts/build-plugin-zip.sh --wporg   # WordPress.org build: updater stripped; C
 node scripts/check-versions.mjs   # every version string agrees
 ```
 
-Run `bun run check`, `composer check` (plugin), `bun run e2e`, `bun run e2e:remote`, `bun run parity` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
+Run `bun run check`, `composer check` (plugin), `bun run e2e`, `bun run e2e:remote`, `bun run e2e:vb`, `bun run parity` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
 A version bump touches `apps/mcp/package.json`, `src/index.ts` VERSION, both plugin manifests, `gemini-extension.json`, and the two agent-den marketplace entries.
 Unit tests don't prove Divi behaviour; only the e2e run does.
 

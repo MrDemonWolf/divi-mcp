@@ -64,6 +64,9 @@ jobs:
       - name: Run the live suite
         if: env.DIVI_ZIP_URL != ''
         run: bun run e2e
+      - name: Visual Builder opens an MCP-edited page (headless Chrome)
+        if: env.DIVI_ZIP_URL != ''
+        run: bun run e2e:vb
       - name: Remote endpoint suite (MCP over HTTP via the MCP Adapter)
         if: env.DIVI_ZIP_URL != ''
         run: bun run e2e:remote

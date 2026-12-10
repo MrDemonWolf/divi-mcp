@@ -196,5 +196,5 @@ on OAuth from the MCP Adapter.
 
 ## Open questions
 
-- Pages built in the Visual Builder after our edit: open one in the VB to confirm it loads clean (the save hooks and autosave cleanup now match the builder; still not checked in a browser).
+- Answered: an MCP-edited page opens clean in the Visual Builder (`bun run e2e:vb`, headless Chrome, run in CI).
 - Whether to publish to npm / the MrDemonWolf GitHub org, and the final public name ("Divi" is Elegant Themes' trademark: use "for Divi" phrasing).
