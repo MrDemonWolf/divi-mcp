@@ -50,6 +50,10 @@ Read tokens with `divi_design_get` and use them instead of hard-coded values. `d
 
 `divi_seo` works with Rank Math, Yoast SEO, The SEO Framework and SEOPress. Several pages: `plan`, review the diff and hints, then `apply` with the same items and `plan_hash`. Rank Math prints nothing until its setup wizard is completed or skipped.
 
+## Divi Library
+
+`divi_library list` shows saved items. `save` with `id`, `path` and `checksum` stores a page block; `global: true` also swaps that block for a `divi/global-layout` reference, so the page follows later edits to the item. `insert` adds an item under a parent path (`"0"` is the top of the page): global items go in as references, others as copies. To change a global item, edit it with `divi_page_get` / `divi_page_edit` using the library id; every page that references it changes. Don't edit the reference block's attrs by hand.
+
 ## Plain WordPress jobs
 
 `wp_site`, `wp_content`, `wp_terms`, `wp_media` and `wp_menus` cover what isn't a Divi layout: post titles, slugs, status, excerpts, categories, featured images, media alt text, menus and the site title. `wp_content` refuses to touch Divi layout content; use the `divi_page_*` tools for that. Upload images with `wp_media upload` and use the returned URL in image modules. Menu items for pages take `object: "page"` and `object_id`; custom links take `url` and `title`.

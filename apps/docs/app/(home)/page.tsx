@@ -166,6 +166,11 @@ const FEATURES = [
     href: '/docs/transfer',
   },
   {
+    name: 'Divi Library',
+    body: 'Save a section, row or module to the library and reuse it. Global items stay linked: edit one once and every page that uses it changes, with a snapshot like any other edit.',
+    href: '/docs/tools#divi_library',
+  },
+  {
     name: 'Everyday WordPress',
     body: 'Posts and pages, categories and tags, media uploads with alt text, classic menus and the site title, through core WordPress REST. Divi layouts are refused there and stay with the validated Divi tools.',
     href: '/docs/tools#wordpress-tools',

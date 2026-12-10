@@ -7,6 +7,9 @@
  * plan  -> lists every global color (gcid-*), design variable (gvid-*),
  *          preset id and source-hosted image the layout uses, and whether the
  *          target has it: same | conflict | missing. Returns a plan_hash.
+ *          Global Divi Library references are expanded into plain blocks
+ *          first (as Divi's own export does), since library ids differ
+ *          between sites.
  * apply -> refuses if the source layout or any target token changed since the
  *          plan; creates missing colors/variables on the target (snapshotted
  *          by divi_design_set), copies images into the target media library
@@ -15,13 +18,15 @@
 import { createHash } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { type Block, ensurePlaceholder, parse } from '../blocks.js';
+import { type Block, ensurePlaceholder, parse, serialize } from '../blocks.js';
+import { applyOps, topLevel } from '../tree.js';
+import { libraryBlocks } from './library.js';
 import type { WpClient } from '../client.js';
 import { guard } from './guard.js';
 import { type Ctx, json, tool } from './util.js';
 
 type Status = 'same' | 'conflict' | 'missing';
-interface TokenRow { id: string; kind: 'color' | 'variable' | 'preset' | 'image'; status: Status; source?: unknown; target?: unknown; type?: string }
+interface TokenRow { id: string; kind: 'color' | 'variable' | 'preset' | 'image' | 'library'; status: Status; source?: unknown; target?: unknown; type?: string }
 
 interface Design { colors: Record<string, { color?: string; label?: string; status?: string }>; variables: Record<string, Record<string, { value?: unknown; label?: string; status?: string }>>; presets: unknown }
 
@@ -50,13 +55,49 @@ function findVariable(design: Design, id: string): { type: string; v: { value?: 
   return undefined;
 }
 
+/** Paths of divi/global-layout reference blocks, in document order. */
+function referencePaths(list: Block[], prefix = ''): { path: string; id: number }[] {
+  const out: { path: string; id: number }[] = [];
+  list.filter((b) => b.name !== null).forEach((b, i) => {
+    const path = prefix ? `${prefix}.${i}` : String(i);
+    if (b.name === 'divi/global-layout') out.push({ path, id: Number(b.attrs.globalModule) });
+    else out.push(...referencePaths(b.inner, path));
+  });
+  return out;
+}
+
+/** Replace global library references with the item's blocks (nested ones too, up to 5 levels). */
+export async function expandReferences(src: WpClient, markup: string): Promise<{ markup: string; used: { id: number; title: string; checksum: string }[] }> {
+  const used = new Map<number, { id: number; title: string; checksum: string; blocks: string }>();
+  for (let depth = 0; depth < 5; depth++) {
+    const doc = parse(markup);
+    const refs = referencePaths(topLevel(doc));
+    if (!refs.length) break;
+    for (const r of refs) {
+      if (!used.has(r.id)) {
+        const item = await src.getPost(r.id).catch(() => null);
+        if (!item || item.type !== 'et_pb_layout') throw new Error(`The page uses library item #${r.id}, which cannot be read on ${src.site.url}.`);
+        used.set(r.id, { id: r.id, title: item.title, checksum: item.checksum, blocks: libraryBlocks(item.content) });
+      }
+    }
+    // Last first, so earlier paths stay valid while later ones grow.
+    applyOps(doc, [...refs].reverse().map((r) => ({ op: 'replace' as const, path: r.path, markup: used.get(r.id)!.blocks })));
+    markup = serialize(doc);
+    if (depth === 4 && referencePaths(topLevel(parse(markup))).length) throw new Error('Library references nest more than 5 levels deep (or loop).');
+  }
+  return { markup, used: [...used.values()].map(({ id, title, checksum }) => ({ id, title, checksum })) };
+}
+
 export async function planTransfer(src: WpClient, dst: WpClient, fromId: number) {
   const post = await src.getPost(fromId);
-  const markup = post.content;
+  const expanded = await expandReferences(src, post.content);
+  const markup = expanded.markup;
   const doc = parse(markup);
   const [sd, td] = (await Promise.all([src.design(), dst.design()])) as [Design, Design];
   const targetPresets = JSON.stringify(td.presets ?? {});
   const rows: TokenRow[] = [];
+  // Library items are copied in as plain blocks; their checksum keeps the plan honest.
+  for (const u of expanded.used) rows.push({ id: String(u.id), kind: 'library', status: 'missing', source: u.title, target: u.checksum });
 
   for (const id of uniq(markup.match(/gcid-[a-z0-9-]+/g) ?? [])) {
     const s = sd.colors?.[id];
@@ -85,7 +126,7 @@ export async function planTransfer(src: WpClient, dst: WpClient, fromId: number)
 export function registerTransferTools(server: McpServer, ctx: Ctx): void {
   tool(server, ctx, 'divi_transfer', {
     description:
-      'Copy a page or a Theme Builder header/body/footer from one configured site to another. action=plan lists the colors, variables, presets and images it depends on and whether the target has them (same/conflict/missing) and returns plan_hash. action=apply (same args + plan_hash) creates missing colors and variables on the target, copies images into its media library, rewrites their URLs, then creates the page or sets the area on the target\'s default (or given) Theme Builder template. Conflicting tokens keep the target value unless on_conflict="use_source". Presets the target lacks are imported (Divi may remap their ids; references are rewritten) unless drop_missing_presets is true.',
+      'Copy a page or a Theme Builder header/body/footer from one configured site to another. action=plan lists the colors, variables, presets and images it depends on and whether the target has them (same/conflict/missing) and returns plan_hash. action=apply (same args + plan_hash) creates missing colors and variables on the target, copies images into its media library, rewrites their URLs, then creates the page or sets the area on the target\'s default (or given) Theme Builder template. Conflicting tokens keep the target value unless on_conflict="use_source". Presets the target lacks are imported (Divi may remap their ids; references are rewritten) unless drop_missing_presets is true. Global Divi Library items the layout references are copied in as plain blocks, since library ids differ between sites.',
     inputSchema: {
       action: z.enum(['plan', 'apply']),
       from_site: z.string(),

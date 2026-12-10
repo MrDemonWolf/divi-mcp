@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { type Config, loadConfig, setupGuide } from './config.js';
 import { registerDesignTools } from './tools/design.js';
+import { registerLibraryTools } from './tools/library.js';
 import { registerPageTools } from './tools/pages.js';
 import { registerSeoTools } from './tools/seo.js';
 import { registerThemeBuilderTools } from './tools/theme-builder.js';
@@ -49,6 +50,7 @@ server.registerTool(
 
 if (config.toolsets.has('pages')) registerPageTools(server, ctx);
 if (config.toolsets.has('design')) registerDesignTools(server, ctx);
+if (config.toolsets.has('library')) registerLibraryTools(server, ctx);
 if (config.toolsets.has('theme-builder')) registerThemeBuilderTools(server, ctx);
 if (config.toolsets.has('seo')) registerSeoTools(server, ctx);
 if (config.toolsets.has('transfer') && config.sites.size > 1) registerTransferTools(server, ctx);

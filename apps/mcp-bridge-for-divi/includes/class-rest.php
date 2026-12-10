@@ -45,6 +45,8 @@ final class Rest {
 		self::route( '/presets/import', WP_REST_Server::CREATABLE, 'presets_import', array( Design::class, 'can_manage' ) );
 		self::route( '/presets/update', WP_REST_Server::CREATABLE, 'presets_update', array( Design::class, 'can_manage' ) );
 		self::route( "/posts/$id/presets", WP_REST_Server::READABLE, 'presets_used', array( self::class, 'can_edit_post' ) );
+		self::route( '/library', WP_REST_Server::READABLE, 'library_list', static fn() => self::type_cap( Library::POST_TYPE, 'edit_posts' ) );
+		self::route( '/library', WP_REST_Server::CREATABLE, 'library_save', static fn() => self::type_cap( Library::POST_TYPE, 'create_posts' ) && self::type_cap( Library::POST_TYPE, 'publish_posts' ) );
 		self::route( '/schema', WP_REST_Server::READABLE, 'schema', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
@@ -530,6 +532,62 @@ final class Rest {
 		}
 		Divi::flush( $id );
 		return self::write_result( $id, null ) + array( 'source_id' => $source->ID );
+	}
+
+	/** @return array<int, array<string, mixed>>|WP_Error */
+	public static function library_list( WP_REST_Request $r ) {
+		if ( ! Library::available() ) {
+			return new WP_Error( 'mdw_dmcp_no_library', 'The Divi Library is not available (is Divi active?).', array( 'status' => 501 ) );
+		}
+		return Library::list_items( (string) self::param( $r, 'type', '' ), (string) self::param( $r, 'scope', '' ), (string) self::param( $r, 'search', '' ) );
+	}
+
+	/**
+	 * Save new Divi markup to the library through the same guarded store as pages.
+	 *
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function library_save( WP_REST_Request $r ) {
+		if ( ! Library::available() ) {
+			return new WP_Error( 'mdw_dmcp_no_library', 'The Divi Library is not available (is Divi active?).', array( 'status' => 501 ) );
+		}
+		$content = $r['content'];
+		$valid   = self::validate_content( $content );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$title = sanitize_text_field( (string) $r['name'] );
+		if ( '' === $title ) {
+			return new WP_Error( 'mdw_dmcp_bad_library', 'name is required.', array( 'status' => 400 ) );
+		}
+		$id = wp_insert_post(
+			array(
+				'post_type'    => Library::POST_TYPE,
+				'post_title'   => $title,
+				'post_status'  => 'publish',
+				'post_content' => '',
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		$cats   = $r['categories'];
+		$tagged = Library::tag(
+			$id,
+			(string) $r['layout_type'],
+			(string) self::param( $r, 'scope', 'non_global' ),
+			(string) self::param( $r, 'width', 'regular' ),
+			(string) self::param( $r, 'module', '' ),
+			is_array( $cats ) ? $cats : array()
+		);
+		$stored = is_wp_error( $tagged ) ? $tagged : self::store( $id, $content, '' );
+		if ( is_wp_error( $stored ) ) {
+			wp_delete_post( $id, true );
+			return $stored;
+		}
+		$post = get_post( $id );
+		return self::write_result( $id, null ) + ( $post ? array( 'item' => Library::item( $post ) ) : array() );
 	}
 
 	public static function tb_list(): array {

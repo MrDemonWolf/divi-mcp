@@ -7,6 +7,7 @@ The server and the WordPress plugin share one version number. These notes come f
 
 ## Unreleased
 
+- Divi Library: `divi_library` lists, saves and inserts layouts, sections, rows and modules. Global items go into pages as `divi/global-layout` references, so one edit updates every page; `divi_transfer` expands them into plain blocks on the target.
 - Presets: `divi_presets` lists, imports and updates presets through Divi's `GlobalPreset` API. The site-wide design snapshot now includes presets, and `divi_transfer` imports presets the target lacks instead of refusing.
 - WordPress tools: a new `wordpress` toolset (on by default) with `wp_site`, `wp_content`, `wp_terms`, `wp_media` and `wp_menus`, over core WordPress REST. Divi layout content is refused there and stays with the `divi_page_*` tools.
 - Updates: the plugin updates itself from GitHub Releases on the Plugins screen. Only release zips from github.com are accepted; drafts and prereleases are ignored. `build-plugin-zip.sh --wporg` builds a WordPress.org variant without the updater.

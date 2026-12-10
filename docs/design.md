@@ -51,6 +51,7 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | `divi_seo` (get / set / plan / apply) | seo |
 | `divi_design_set` | design |
 | `divi_presets` (list / import / update) | design |
+| `divi_library` (list / save / insert; global items as `divi/global-layout` references) | library |
 | `divi_transfer` (plan / apply, needs 2+ sites) | transfer |
 | `wp_site`, `wp_content`, `wp_terms`, `wp_media`, `wp_menus` (core REST, no bridge needed) | wordpress |
 

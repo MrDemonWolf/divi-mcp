@@ -29,7 +29,7 @@ const checksumOf = (t) => t.match(/checksum=([0-9a-f]{64})/)?.[1];
 
 const { tools } = await client.listTools();
 const bytes = JSON.stringify(tools).length;
-ok(tools.length <= 20, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
+ok(tools.length <= 22, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
 
 const sites = await call('divi_sites');
 const hs = sites.json?.[0];
@@ -186,6 +186,35 @@ ok(!design.error && design.json?.colors, `design colors read (${Object.keys(desi
 
 const flush = await call('divi_cache_flush', { id });
 ok(!flush.error && flush.json?.via === 'divi', `cache flush via ${flush.json?.via}`);
+
+// --- Divi Library ---
+const libPage = (await call('divi_page_create', { title: 'divi-mcp e2e library', markup, status: 'publish' })).json?.id;
+const read = async (pid) => checksumOf((await call('divi_page_get', { id: pid })).text);
+const copySaved = await call('divi_library', { action: 'save', name: 'divi-mcp e2e hero (copy)', id: libPage, path: '0.0', checksum: await read(libPage), categories: ['divi-mcp e2e'] });
+ok(!copySaved.error && copySaved.json?.item?.type === 'section' && copySaved.json?.item?.global === false && copySaved.json?.page_unchanged, `section saved to the library (#${copySaved.json?.id})`);
+const libList = await call('divi_library', { action: 'list', type: 'section', search: 'divi-mcp e2e hero' });
+ok(libList.json?.some((i) => i.id === copySaved.json?.id && i.categories.includes('divi-mcp e2e')), 'library list filters by type and shows categories');
+
+const globalSaved = await call('divi_library', { action: 'save', name: 'divi-mcp e2e hero (global)', global: true, id: libPage, path: '0.0', checksum: await read(libPage) });
+ok(!globalSaved.error && globalSaved.json?.item?.global && globalSaved.json?.page?.snapshot_id, `global section saved and the page linked to it (snapshot ${globalSaved.json?.page?.snapshot_id})`);
+const linkedOutline = (await call('divi_page_get', { id: libPage })).text;
+ok(/0\.0 global-layout/.test(linkedOutline), 'the page now holds a reference block');
+ok((await call('divi_page_get', { id: libPage, view: 'rendered' })).text.includes('Howl at the moon'), 'the referenced section renders on the page');
+
+const gid = globalSaved.json?.id;
+const itemEdit = await call('divi_page_edit', { id: gid, checksum: await read(gid), ops: [{ op: 'set_attrs', path: '0.0.0.0.0', patch: { content: { innerContent: { desktop: { value: '<h1>Edited once, shown everywhere</h1>' } } } } }] });
+ok(!itemEdit.error && itemEdit.json?.snapshot_id, 'the global item is edited like a page (snapshotted)');
+await call('divi_cache_flush', { id: libPage });
+ok((await call('divi_page_get', { id: libPage, view: 'rendered' })).text.includes('Edited once, shown everywhere'), 'editing the global item changes the page that references it');
+
+const ins = await call('divi_library', { action: 'insert', id: libPage, item: copySaved.json?.id, parent: '0', checksum: await read(libPage) });
+ok(!ins.error && ins.json?.linked === false, 'a non-global item is inserted as a copy');
+const insG = await call('divi_library', { action: 'insert', id: libPage, item: gid, parent: '0', index: 0, checksum: await read(libPage) });
+ok(!insG.error && insG.json?.linked === true, 'a global item is inserted as a reference');
+const finalOutline = (await call('divi_page_get', { id: libPage })).text;
+ok(/0\.0 global-layout/.test(finalOutline) && /0\.1 global-layout/.test(finalOutline) && /0\.2 section \[Hero\]/.test(finalOutline), 'page holds reference, reference, copied section in order');
+const staleIns = await call('divi_library', { action: 'insert', id: libPage, item: gid, parent: '0', checksum: 'stale' });
+ok(staleIns.error && /changed since/.test(staleIns.text), 'insert with a stale checksum is refused');
 
 // --- Basic WordPress tools (core REST) ---
 const info = await call('wp_site', { action: 'info' });

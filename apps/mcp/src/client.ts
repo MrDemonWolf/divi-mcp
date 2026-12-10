@@ -62,6 +62,18 @@ export interface Snapshot {
   bytes: number;
 }
 
+export interface LibraryItem {
+  id: number;
+  title: string;
+  type: 'layout' | 'section' | 'row' | 'module' | '';
+  global: boolean;
+  width: string;
+  categories: string[];
+  modified: string;
+  bytes: number;
+  divi5: boolean;
+}
+
 export class WpClient {
   private readonly auth: string;
   private catalogPromise?: Promise<Catalog | null>;
@@ -214,6 +226,12 @@ export class WpClient {
   }
   presetsUpdate(body: { kind: string; name: string; id: string; attrs?: Record<string, unknown>; label?: string; make_default?: boolean; reason?: string }) {
     return this.request<{ snapshot_id: number; preset: unknown }>('POST', '/presets/update', body);
+  }
+  library(q: { type?: string; scope?: string; search?: string }) {
+    return this.request<LibraryItem[]>('GET', '/library', undefined, q);
+  }
+  librarySave(body: { name: string; content: string; layout_type: string; scope: string; width: string; module?: string; categories?: string[] }) {
+    return this.request<WriteResult & { item: LibraryItem }>('POST', '/library', body);
   }
   flushCache(postId?: number) {
     return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});

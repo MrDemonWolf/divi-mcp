@@ -45,6 +45,7 @@ require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-seo.php';
 require_once __DIR__ . '/includes/class-design.php';
 require_once __DIR__ . '/includes/class-presets.php';
+require_once __DIR__ . '/includes/class-library.php';
 require_once __DIR__ . '/includes/class-rest.php';
 require_once __DIR__ . '/includes/class-updater.php';
 

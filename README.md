@@ -13,13 +13,14 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Features
 
-- **Small tool surface** - 19 tools (20 with several sites), grouped into toolsets you can switch off with `DIVI_MCP_TOOLSETS`.
+- **Small tool surface** - 20 tools (21 with several sites), grouped into toolsets you can switch off with `DIVI_MCP_TOOLSETS`.
 - **Tree editing** - Outline a page, find blocks by module, label or text, then set attrs, insert, replace, remove or move by path.
 - **Lossless** - Blocks you didn't touch keep their exact bytes.
 - **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
 - **Undo** - List and restore snapshots; restores are snapshotted too.
 - **Structure validation** - Every write is checked against Divi's own module catalog: sections, rows, columns, child modules and unknown module names. An edit that would break the structure is refused before anything is saved; legacy quirks already on a page never block you.
 - **Theme Builder** - Create the site-wide header and footer, or templates for specific pages, and edit any header/footer layout with the same snapshotted tree edits.
+- **Divi Library** - List saved layouts, sections, rows and modules; save part of a page to the library (global items replace the block with a live reference); insert library items into pages. Edit a global item once and every page that uses it changes.
 - **Design system** - Change global colors and design variables through Divi's own API, with a site-wide undo.
 - **Cross-site transfer** - Copy a page or a header/body/footer between your sites, carrying the colors, variables and images it uses.
 - **Guidance built in** - An agent skill with the verified Divi 5 attribute paths and the safe edit loop.

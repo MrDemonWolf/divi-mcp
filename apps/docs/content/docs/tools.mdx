@@ -3,9 +3,9 @@ title: Tools
 description: Every divi_* tool, what it does, and its key parameters.
 ---
 
-divi-mcp keeps the tool surface small: 19 tools in six toolsets, or 20 when several sites are configured (`divi_transfer` only loads then). `divi_setup` replaces them all when no site is configured. Every tool except `divi_transfer` takes an optional `site` (a profile name from `sites.json`); leave it out to use the default site.
+divi-mcp keeps the tool surface small: 20 tools in seven toolsets, or 21 when several sites are configured (`divi_transfer` only loads then). `divi_setup` replaces them all when no site is configured. Every tool except `divi_transfer` takes an optional `site` (a profile name from `sites.json`); leave it out to use the default site.
 
-Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,theme-builder,seo,transfer,wordpress`.
+Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,library,theme-builder,seo,transfer,wordpress`.
 
 | Tool | Toolset | Reads or writes |
 |---|---|---|
@@ -21,6 +21,7 @@ Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,theme-b
 | [`divi_design_set`](#divi_design_set) | design | Write |
 | [`divi_presets`](#divi_presets) | design | Read, write |
 | [`divi_cache_flush`](#divi_cache_flush) | design | Write |
+| [`divi_library`](#divi_library) | library | Read, write |
 | [`divi_theme_builder`](#divi_theme_builder) | theme-builder | Read, write |
 | [`divi_seo`](#divi_seo) | seo | Read, write |
 | [`divi_transfer`](#divi_transfer) | transfer (2+ sites) | Write |
@@ -167,6 +168,23 @@ Every write snapshots colors, variables and presets together. Undo with `divi_sn
 ## divi_cache_flush
 
 Clears Divi's generated CSS, and known page-cache plugins, for one page (`id`), or site-wide when `id` is omitted. Site-wide needs an admin.
+
+## divi_library
+
+The Divi Library: saved layouts, sections, rows and modules.
+
+| Param | Values |
+|---|---|
+| `action` | `list`, `save` or `insert` |
+| `type`, `scope`, `search` | `list` filters (`section`, `row`, `module`, `layout`; `global` or `non_global`) |
+| `name`, `global`, `categories` | `save`: item name, global item or not (default not), category names (created if missing) |
+| `id`, `path`, `checksum` | `save` from a page: the block to store. `insert`: the target page |
+| `markup` | `save` new Divi markup instead of a page block |
+| `item`, `parent`, `index` | `insert`: library item id and where it goes (`"0"` is the top of the page) |
+
+A global item lives in one place. Saving a page block with `global: true` replaces that block with a `divi/global-layout` reference, which is what Divi's own "save as global" does. Inserting a global item adds a reference; other items are copied in. To change a global item, edit it with `divi_page_get` and `divi_page_edit` using its library id: every page that references it changes, and the edit is snapshotted like any other.
+
+`divi_transfer` copies global items into the target page as plain blocks, because library ids differ between sites.
 
 ## divi_theme_builder
 
