@@ -27,7 +27,8 @@ bun run bundle         # rebuild plugin/server/index.mjs after any apps/mcp chan
 bun run bundle:check   # fails if the committed bundle is stale
 claude plugin validate plugin
 (cd apps/mcp-bridge-for-divi && composer install && composer check)   # PHPCS (WordPress-Extra + security) + PHPStan
-scripts/build-plugin-zip.sh   # installable zip, runtime files only
+scripts/build-plugin-zip.sh   # installable zip, runtime files only (GitHub build, with updater)
+scripts/build-plugin-zip.sh --wporg   # WordPress.org build: updater stripped; CI Plugin Check runs on this
 node scripts/check-versions.mjs   # every version string agrees
 ```
 

@@ -230,6 +230,21 @@ if (!process.env.E2E_NO_WPCLI) {
   wp('user', 'delete', 'e2e_contrib', '--yes', '--reassign=1');
   if (seoProvider) await call('divi_seo', { action: 'set', id, fields: { noindex: false } });
 
+  // --- GitHub updater: a newer release shows on the Plugins screen; bad assets never do ---
+  const upd = wp('eval', `
+    $u = 'MrDemonWolf\\\\DiviMcp\\\\Updater';
+    $url = 'https://github.com/MrDemonWolf/divi-mcp/releases/download/v9.9.9/mcp-bridge-for-divi-9.9.9.zip';
+    $ok = ['tag_name' => 'v9.9.9', 'assets' => [['name' => 'mcp-bridge-for-divi-9.9.9.zip', 'browser_download_url' => $url]]];
+    $host = $ok; $host['assets'][0]['browser_download_url'] = 'https://example.test/x.zip';
+    $pre = $ok; $pre['prerelease'] = true;
+    $name = $ok; $name['assets'][0]['name'] = 'other.zip';
+    $rejects = null === $u::parse_release($host) && null === $u::parse_release($pre) && null === $u::parse_release($name);
+    set_site_transient('mdw_dmcp_github_release', $u::parse_release($ok), 600);
+    delete_site_transient('update_plugins'); wp_update_plugins();
+    $r = get_site_transient('update_plugins')->response['mcp-bridge-for-divi/mcp-bridge-for-divi.php'] ?? null;
+    echo ($rejects ? 'rejects' : 'accepts-bad') . ' ' . ($r && $r->new_version === '9.9.9' && $r->package === $url ? 'offered' : 'missing');`);
+  ok(upd === 'rejects offered', `GitHub updater offers a newer release and rejects bad assets (${upd})`);
+
   wp('eval', 'define("WP_UNINSTALL_PLUGIN", true); include WP_PLUGIN_DIR . "/mcp-bridge-for-divi/uninstall.php";');
   const left = [
     wp('post', 'list', '--post_type=mdw_dmcp_snapshot', '--post_status=any', '--format=count'),

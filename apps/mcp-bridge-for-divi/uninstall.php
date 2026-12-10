@@ -49,3 +49,6 @@ if ( is_multisite() ) {
 } else {
 	mdw_dmcp_uninstall();
 }
+
+// Cached GitHub release lookup (network-wide transient).
+delete_site_transient( 'mdw_dmcp_github_release' );

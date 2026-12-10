@@ -19,6 +19,7 @@
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       mcp-bridge-for-divi
+ * Update URI:        https://github.com/MrDemonWolf/divi-mcp
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the Free
@@ -35,6 +36,7 @@ defined( 'ABSPATH' ) || exit;
 
 const VERSION = '0.5.0';
 const REST_NS = 'mdw-divi-mcp/v1';
+const FILE    = __FILE__;
 
 require_once __DIR__ . '/includes/class-divi.php';
 require_once __DIR__ . '/includes/class-snapshots.php';
@@ -44,9 +46,11 @@ require_once __DIR__ . '/includes/class-seo.php';
 require_once __DIR__ . '/includes/class-design.php';
 require_once __DIR__ . '/includes/class-presets.php';
 require_once __DIR__ . '/includes/class-rest.php';
+require_once __DIR__ . '/includes/class-updater.php';
 
 add_action( 'init', array( Snapshots::class, 'register_post_type' ) );
 add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+Updater::register();
 add_action( Snapshots::CRON_HOOK, array( Snapshots::class, 'prune' ) );
 
 register_activation_hook(

@@ -31,7 +31,7 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Getting Started
 
-1. Install the WordPress plugin: zip `apps/mcp-bridge-for-divi/`, upload it in WordPress, and activate it.
+1. Install the WordPress plugin: download `mcp-bridge-for-divi-<version>.zip` from the [latest release](https://github.com/MrDemonWolf/divi-mcp/releases/latest), upload it under Plugins → Add New → Upload Plugin, and activate it. Later updates show up on the Plugins screen like any other plugin.
 2. Create an Application Password: WP Admin → Users → Profile.
 3. Install the AI side:
 

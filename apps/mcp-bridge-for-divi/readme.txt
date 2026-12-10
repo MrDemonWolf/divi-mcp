@@ -29,9 +29,15 @@ affiliated with or endorsed by Elegant Themes.
 
 == Installation ==
 
-1. Upload the plugin and activate it on a site running Divi 5.
-2. Create an Application Password under Users → Profile.
-3. Add the site to the divi-mcp server's sites.json.
+1. Download mcp-bridge-for-divi-<version>.zip from the latest GitHub release: https://github.com/MrDemonWolf/divi-mcp/releases/latest
+2. In WordPress go to Plugins → Add New → Upload Plugin, choose the zip, then activate it on a site running Divi 5.
+3. Create an Application Password under Users → Profile.
+4. Add the site to the divi-mcp server's sites.json.
+
+Updates arrive on the normal Plugins screen. The plugin's Update URI header
+points WordPress at this project's GitHub releases; it checks at most twice a
+day, accepts only the release zip served from github.com, and never
+auto-updates unless you turn that on.
 
 == Changelog ==
 

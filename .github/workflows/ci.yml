@@ -74,7 +74,8 @@ jobs:
           node-version: '24.22.2'
       - name: Build the installable zip
         run: |
-          ZIP=$(scripts/build-plugin-zip.sh)
+          # Check the strict WordPress.org build (no GitHub updater) with no exclusions.
+          ZIP=$(scripts/build-plugin-zip.sh --wporg)
           mkdir -p .ci-plugin && unzip -q "$ZIP" -d .ci-plugin
       - name: Start WordPress with the built plugin and Plugin Check
         run: |
