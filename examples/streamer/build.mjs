@@ -150,7 +150,7 @@ const bench = section('On the bench', C.ice, { py: '112px' }, [
     text('Bench title', '<h2>On the bench right now</h2>', { h: heading('h2', '44px', C.navy) }),
     text('Bench intro', "<p>Websites, useful tools, and the experiments that happen along the way. These are the projects that show up on stream.</p>", { color: C.ink, maxWidth: '620px' }),
   ])]),
-  project('divi-mcp', 'Lets AI agents edit Divi 5 sites safely: every change is checked, saved as an undoable snapshot, and verified. This page was built with it.', 'https://github.com/MrDemonWolf/divi-mcp', 'Source on GitHub'),
+  project('divi-mcp', 'Lets AI agents edit Divi 5 sites safely: every change is checked, saved as an undoable snapshot, and verified. This page was built with it.', 'https://github.com/MrDemonWolf/mcp-for-divi', 'Source on GitHub'),
   project('WolfWave', 'A menu bar app that bridges Apple Music with Twitch, Discord and stream overlays.', 'https://github.com/MrDemonWolf/wolfwave', 'Source on GitHub'),
   project('ConPaws', 'An iOS and Android app for furry convention attendees, in progress.', 'https://github.com/MrDemonWolf/conpaws', 'Source on GitHub'),
 ]);

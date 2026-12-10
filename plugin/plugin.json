@@ -7,8 +7,8 @@
     "name": "MrDemonWolf, Inc.",
     "url": "https://mrdemonwolf.com"
   },
-  "homepage": "https://github.com/MrDemonWolf/divi-mcp",
-  "repository": "https://github.com/MrDemonWolf/divi-mcp",
+  "homepage": "https://github.com/MrDemonWolf/mcp-for-divi",
+  "repository": "https://github.com/MrDemonWolf/mcp-for-divi",
   "license": "GPL-3.0-or-later",
   "keywords": [
     "divi",
@@ -28,7 +28,7 @@
           "Read",
           "Write"
         ],
-        "websiteURL": "https://github.com/MrDemonWolf/divi-mcp",
+        "websiteURL": "https://github.com/MrDemonWolf/mcp-for-divi",
         "defaultPrompt": [
           "Show me the outline of my homepage in Divi.",
           "Change the hero heading on the About page."
