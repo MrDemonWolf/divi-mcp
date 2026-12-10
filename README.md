@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/divi-mcp-logo-horizontal.png" alt="divi-mcp" width="480">
+</p>
+
 # divi-mcp - Tree-Based Divi 5 Editing for AI Agents
 
 An MCP server and a small WordPress plugin that let Claude, Codex or any MCP

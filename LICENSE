@@ -6,9 +6,11 @@ This license covers the MCP server (apps/mcp), scripts and documentation.
 The WordPress plugin in apps/mcp-bridge-for-divi is licensed separately under
 GPL-3.0-or-later; see apps/mcp-bridge-for-divi/LICENSE.
 
-Brand assets are not covered by either license. The MrDemonWolf name, logo
-and mascot artwork (plugin/.claude-plugin/icon.png, plugin/assets/icon.png)
-are Copyright (c) 2026 Nathanial Henniges. All rights reserved. Request
+Brand assets are not covered by either license. The divi-mcp logo
+(assets/logo/, plugin/.claude-plugin/icon.png, plugin/assets/icon.png) is
+Copyright (c) 2026 MrDemonWolf, Inc. The MrDemonWolf name, logo and mascot
+artwork used in examples/ are Copyright (c) 2026 Nathanial Henniges. All
+rights reserved. Request
 permission at https://www.mrdemonwolf.com/contact/.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
