@@ -160,7 +160,7 @@ final class ThemeBuilder {
 				$template['layouts'][ $area ] = array( 'id' => $layout_id, 'enabled' => true );
 			} elseif ( isset( $spec['layout_id'] ) ) {
 				$layout_id = (int) $spec['layout_id'];
-				if ( get_post_type( $layout_id ) !== $post_type ) {
+				if ( 0 !== $layout_id && get_post_type( $layout_id ) !== $post_type ) {
 					self::rollback( $created );
 					return new WP_Error( 'mdw_dmcp_bad_layout', "Post {$layout_id} is not a {$area} layout.", array( 'status' => 400 ) );
 				}

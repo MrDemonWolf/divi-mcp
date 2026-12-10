@@ -1,5 +1,6 @@
 /** REST client for the MCP Bridge for Divi plugin (namespace mdw-divi-mcp/v1). */
 import type { SiteConfig } from './config.js';
+import type { Catalog } from './validate.js';
 
 export const REST_NS = 'mdw-divi-mcp/v1';
 
@@ -49,6 +50,7 @@ export interface Snapshot {
 
 export class WpClient {
   private readonly auth: string;
+  private catalogPromise?: Promise<Catalog | null>;
 
   constructor(readonly site: SiteConfig) {
     this.auth = 'Basic ' + Buffer.from(`${site.user}:${site.appPassword.replace(/\s+/g, '')}`).toString('base64');
@@ -109,6 +111,11 @@ export class WpClient {
   }
   design() {
     return this.request<{ colors: unknown; variables: unknown; presets: unknown }>('GET', '/design');
+  }
+  /** Divi's module catalog, fetched once per server run; null if the plugin predates /schema. */
+  catalog(): Promise<Catalog | null> {
+    this.catalogPromise ??= this.request<Catalog>('GET', '/schema').catch(() => null);
+    return this.catalogPromise;
   }
   render(id: number) {
     return this.request<{ id: number; bytes: number; html: string }>('GET', `/posts/${id}/render`);

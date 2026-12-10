@@ -1,6 +1,6 @@
 {
   "name": "@mrdemonwolf/divi-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server for Divi 5 on WordPress: tree-based page editing with automatic snapshots.",
   "license": "MIT",
   "type": "module",

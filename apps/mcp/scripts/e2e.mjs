@@ -108,6 +108,19 @@ ok(htmlTb.includes(stamp), 'front end renders the new Theme Builder header');
 const hdrCk = checksumOf((await call('divi_page_get', { id: headerId })).text);
 const hdrEdit = await call('divi_page_edit', { id: headerId, checksum: hdrCk, ops: [{ op: 'set_attrs', path: '0.0.0.0.0', patch: { content: { innerContent: { desktop: { value: `${stamp} edited` } } } } }] });
 ok(!hdrEdit.error && hdrEdit.json?.snapshot_id && (await (await fetch(created.json.link)).text()).includes(`${stamp} edited`), 'header layout edits are snapshotted and show on the front end');
+const prev = tb.json?.previous ?? {};
+const back = await call('divi_theme_builder', { action: 'save', default: true, header: { layout_id: prev.header?.id ?? 0, enabled: prev.header?.enabled ?? true } });
+ok(!back.error && back.json?.template?.header?.id === (prev.header?.id || undefined), 'the site\'s previous header is put back');
+
+const val = await call('divi_page_get', { id, view: 'validate' });
+ok(/0 error\(s\)/.test(val.text), 'page built by the tools validates clean against Divi\'s catalog');
+const vck = checksumOf(val.text);
+const broken = await call('divi_page_edit', { id, checksum: vck, ops: [
+  { op: 'insert', parent: '0', index: 0, markup: text('Loose', 'not in a section') },
+  { op: 'insert', parent: '0.1.0.0', markup: '<!-- wp:divi/accordion-item {"builderVersion":"5.18.2"} /-->' },
+] });
+ok(broken.error && /needs_section/.test(broken.text) && /child_outside_parent/.test(broken.text), 'an edit that breaks Divi structure is refused');
+ok(checksumOf((await call('divi_page_get', { id })).text) === vck, 'the refused edit saved nothing');
 
 const design = await call('divi_design_get', { section: 'colors' });
 ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);

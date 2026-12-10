@@ -1,12 +1,13 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ensurePlaceholder, parse } from '../blocks.js';
+import { guard } from './guard.js';
 import { type Ctx, json, siteArg, tool } from './util.js';
 
 const area = z
   .object({
     markup: z.string().optional().describe('Divi markup for a NEW layout'),
-    layout_id: z.number().int().optional().describe('Reuse an existing layout of this area'),
+    layout_id: z.number().int().min(0).optional().describe('Reuse an existing layout of this area; 0 removes it (Divi default shows)'),
     title: z.string().optional(),
     enabled: z.boolean().optional().describe('false hides this area (e.g. no header on a landing page)'),
   })
@@ -37,7 +38,7 @@ export function registerThemeBuilderTools(server: McpServer, ctx: Ctx): void {
         if (!spec) continue;
         if (spec.markup !== undefined) {
           const markup = ensurePlaceholder(spec.markup);
-          parse(markup);
+          await guard(c, null, parse(markup));
           body[k] = { ...spec, markup };
         } else body[k] = spec;
       }

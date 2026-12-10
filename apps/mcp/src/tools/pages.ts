@@ -2,6 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { ensurePlaceholder, parse, serialize, serializeBlock } from '../blocks.js';
 import { type EditOp, applyOps, find, outline, resolve } from '../tree.js';
+import { formatIssues, validate } from '../validate.js';
+import { guard } from './guard.js';
 import { type Ctx, json, siteArg, text, tool } from './util.js';
 
 const opSchema = z.discriminatedUnion('op', [
@@ -37,11 +39,11 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
 
   tool(server, ctx, 'divi_page_get', {
     description:
-      'Read a Divi page. view=outline (default) gives one line per block with its path; view=node gives one block\'s full attrs and markup; view=markup gives the whole page; view=rendered gives the visible text Divi renders (use it to check a module did not render empty). Always returns the checksum that edits must pass back.',
+      'Read a Divi page. view=outline (default) gives one line per block with its path; view=node gives one block\'s full attrs and markup; view=markup gives the whole page; view=rendered gives the visible text Divi renders (use it to check a module did not render empty); view=validate checks the structure against Divi\'s module catalog. Always returns the checksum that edits must pass back.',
     inputSchema: {
       ...siteArg,
       id: z.number().int(),
-      view: z.enum(['outline', 'node', 'markup', 'rendered']).optional(),
+      view: z.enum(['outline', 'node', 'markup', 'rendered', 'validate']).optional(),
       path: z.string().optional().describe('Block path for view=node, or subtree root for view=outline'),
       depth: z.number().int().min(0).optional().describe('Outline depth limit'),
     },
@@ -64,6 +66,13 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
         return text(`${head}\nrendered ${r.bytes} bytes of HTML; visible text:\n\n${visible.slice(0, 6000)}${visible.length > 6000 ? '\n…' : ''}`);
       }
       const doc = parse(post.content);
+      if (view === 'validate') {
+        const catalog = await c.catalog();
+        if (!catalog) return text(`${head}\nValidation unavailable: update the MCP Bridge for Divi plugin (needs 0.3.0+).`);
+        const issues = validate(doc, catalog);
+        const errors = issues.filter((i) => i.level === 'error').length;
+        return text(`${head}\nDivi ${catalog.divi}: ${errors} error(s), ${issues.length - errors} warning(s)\n\n${formatIssues(issues, 60) || 'No problems found.'}`);
+      }
       if (view === 'node') {
         if (!a.path) throw new Error('view=node needs a path');
         const b = resolve(doc, a.path);
@@ -108,11 +117,11 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
       const doc = parse(post.content);
       const log = applyOps(doc, a.ops as EditOp[]);
       const next = serialize(doc);
-      parse(next); // the result must itself be valid block markup
-      if (a.dry_run) return json({ dry_run: true, log, bytes_before: post.content.length, bytes_after: next.length });
+      const validation = await guard(c, parse(post.content), parse(next)); // throws if the edit adds structure errors
+      if (a.dry_run) return json({ dry_run: true, log, validation, bytes_before: post.content.length, bytes_after: next.length });
       if (next === post.content) return json({ unchanged: true, log, checksum: post.checksum });
       const res = await c.writePost(a.id, next, a.checksum, a.reason ?? log.join('; ').slice(0, 200));
-      return json({ log, ...res });
+      return json({ log, ...res, validation });
     },
   });
 
@@ -121,8 +130,9 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
     inputSchema: { ...siteArg, id: z.number().int(), checksum: z.string(), markup: z.string(), reason: z.string().optional() },
     run: async (c, a) => {
       const markup = ensurePlaceholder(a.markup);
-      parse(markup);
-      return json(await c.writePost(a.id, markup, a.checksum, a.reason ?? 'full write'));
+      const current = await c.getPost(a.id);
+      const validation = await guard(c, parse(current.content), parse(markup));
+      return json({ ...(await c.writePost(a.id, markup, a.checksum, a.reason ?? 'full write')), validation });
     },
   });
 
@@ -144,8 +154,8 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
       }
       if (a.markup === undefined || !a.title) throw new Error('New pages need title and markup (or use from_id to duplicate)');
       const markup = ensurePlaceholder(a.markup);
-      parse(markup);
-      return json(await c.createPost({ title: a.title, type: a.type ?? 'page', status: a.status ?? 'draft', content: markup }));
+      const validation = await guard(c, null, parse(markup));
+      return json({ validation, ...await c.createPost({ title: a.title, type: a.type ?? 'page', status: a.status ?? 'draft', content: markup }) });
     },
   });
 

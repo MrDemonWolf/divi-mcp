@@ -14,6 +14,7 @@ affiliated with or endorsed by Elegant Themes.
 - **Lossless** - Blocks you didn't touch keep their exact bytes.
 - **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
 - **Undo** - List and restore snapshots; restores are snapshotted too.
+- **Structure validation** - Every write is checked against Divi's own module catalog: sections, rows, columns, child modules and unknown module names. An edit that would break the structure is refused before anything is saved; legacy quirks already on a page never block you.
 - **Theme Builder** - Create the site-wide header and footer, or templates for specific pages, and edit any header/footer layout with the same snapshotted tree edits.
 - **Check and copy** - Read the rendered page text to verify output; duplicate a page byte-for-byte.
 - **Runs anywhere WordPress does** - MySQL hosts, LocalWP, wp-env, and SQLite sites like WordPress Studio.

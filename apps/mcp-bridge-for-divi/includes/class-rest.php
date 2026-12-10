@@ -34,6 +34,7 @@ final class Rest {
 		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
 		self::route( "/posts/$id/render", WP_REST_Server::READABLE, 'render', array( self::class, 'can_edit_post' ) );
 		self::route( "/posts/$id/duplicate", WP_REST_Server::CREATABLE, 'duplicate', array( self::class, 'can_duplicate' ) );
+		self::route( '/schema', WP_REST_Server::READABLE, 'schema', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
 	}
@@ -424,5 +425,9 @@ final class Rest {
 	public static function tb_save( WP_REST_Request $r ) {
 		$args = $r->get_json_params();
 		return ThemeBuilder::save_template( is_array( $args ) ? $args : array() );
+	}
+
+	public static function schema(): array {
+		return Schema::catalog();
 	}
 }

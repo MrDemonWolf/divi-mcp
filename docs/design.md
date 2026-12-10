@@ -45,7 +45,7 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | Tool | Toolset |
 |---|---|
 | `divi_sites` | always |
-| `divi_page_list`, `divi_page_get` (outline / node / markup / rendered), `divi_page_find`, `divi_page_edit`, `divi_page_write`, `divi_page_create` (new or `from_id` duplicate), `divi_snapshots` | pages |
+| `divi_page_list`, `divi_page_get` (outline / node / markup / rendered / validate), `divi_page_find`, `divi_page_edit`, `divi_page_write`, `divi_page_create` (new or `from_id` duplicate), `divi_snapshots` | pages |
 | `divi_design_get`, `divi_cache_flush` | design |
 | `divi_theme_builder` (list / save) | theme-builder |
 
@@ -63,9 +63,11 @@ again if any step fails.
 
 ## Roadmap
 
+**Done in 0.3.0: structure validation**
+The plugin serves Divi's own catalog (`ModuleRegistration::get_all_core_modules_metadata()` + every registered block type). `src/validate.ts` checks every write: unknown module names, section/row/column nesting, child modules outside their parent, wrong or extra children, fullwidth placement. Warnings: missing `builderVersion`, attribute groups the module does not define, `var(--x)` that is not a `gcid-`/`gvid-` token. A write is refused only when it adds errors (`newErrors`), so legacy quirks never block unrelated edits. Divi has no server-side validator; none of the open-source Divi MCPs checks nesting either.
+
 **Next: correctness**
-- Module schema read from Divi's own registry (`ModuleRegistration::get_all_core_modules_metadata()`), so the agent can check attr names before writing.
-- Nesting validation before writes (section → row → column → module, plus each module's `childrenName`); Divi has no server-side validator.
+- Attribute-level checks inside groups (e.g. `button.decoration.button` paths), from the per-module metadata `attributes` tree.
 - Save through Divi's `SavingUtility::prepare_content_for_db()` and the `divi_visual_builder_rest_*` save hooks, like the Visual Builder does.
 - Global-layout guard: refuse a write that changes `divi/global-layout` wrappers.
 

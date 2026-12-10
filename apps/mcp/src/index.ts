@@ -7,7 +7,7 @@ import { registerPageTools } from './tools/pages.js';
 import { registerThemeBuilderTools } from './tools/theme-builder.js';
 import { json, makeCtx } from './tools/util.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 let config: Config;
 try {

@@ -4,7 +4,7 @@ Tags: divi, mcp, ai, rest-api, page-builder
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,6 +34,10 @@ affiliated with or endorsed by Elegant Themes.
 3. Add the site to the divi-mcp server's sites.json.
 
 == Changelog ==
+
+= 0.3.0 =
+* Module catalog route for structure validation, read from Divi's own module registry plus every registered block type (third-party Divi modules count as known).
+* Theme Builder: layout_id 0 removes a header, body or footer from a template.
 
 = 0.2.0 =
 * Theme Builder: list templates and create or update them (site-wide default or by condition) with new header, body and footer layouts, using Divi's own Theme Builder functions. Nothing is left half-built if a step fails.

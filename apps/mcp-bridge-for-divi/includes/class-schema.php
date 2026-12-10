@@ -1,0 +1,48 @@
+<?php
+/**
+ * Compact module catalog for validation, from Divi's own registry
+ * (ModuleRegistration::get_all_core_modules_metadata), plus every registered
+ * block type so third-party Divi modules are recognised.
+ *
+ * @package MrDemonWolf\DiviMcp
+ */
+
+namespace MrDemonWolf\DiviMcp;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Schema {
+
+	public static function catalog(): array {
+		$registration = '\ET\Builder\Packages\ModuleLibrary\ModuleRegistration';
+		$modules      = array();
+
+		if ( method_exists( $registration, 'get_all_core_modules_metadata' ) ) {
+			foreach ( $registration::get_all_core_modules_metadata() as $meta ) {
+				if ( empty( $meta['name'] ) ) {
+					continue;
+				}
+				$children = array_merge(
+					(array) ( $meta['childrenName'] ?? array() ),
+					empty( $meta['childModuleName'] ) ? array() : array( $meta['childModuleName'] )
+				);
+				$modules[ $meta['name'] ] = array(
+					'category' => (string) ( $meta['category'] ?? 'module' ),
+					'children' => array_values( array_unique( array_filter( array_map( 'strval', $children ) ) ) ),
+					'attrs'    => array_keys( (array) ( $meta['attributes'] ?? array() ) ),
+				);
+			}
+		}
+
+		$registered = array();
+		if ( class_exists( '\WP_Block_Type_Registry' ) ) {
+			$registered = array_keys( \WP_Block_Type_Registry::get_instance()->get_all_registered() );
+		}
+
+		return array(
+			'divi'       => Divi::version(),
+			'modules'    => $modules,
+			'registered' => array_values( $registered ),
+		);
+	}
+}
