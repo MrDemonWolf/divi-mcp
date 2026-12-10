@@ -2,7 +2,7 @@ import { createMDX } from "fumadocs-mdx/next";
 
 // Static export for GitHub Pages; basePath logic mirrors `basePath` in lib/site.ts.
 const withMDX = createMDX();
-// Resolve basePath from NEXT_PUBLIC_BASE_PATH ("/divi-mcp" on GitHub Pages).
+// Resolve basePath from NEXT_PUBLIC_BASE_PATH ("/mcp-for-divi" on GitHub Pages).
 // Unset or "/" serves from the root, which is what `bun run dev` uses.
 const basePath = (() => {
   const envValue = process.env.NEXT_PUBLIC_BASE_PATH;

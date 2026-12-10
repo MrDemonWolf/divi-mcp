@@ -1,7 +1,7 @@
 // Copyright (C) 2026 MrDemonWolf, Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/** Base path the site is served under ("/divi-mcp" on GitHub Pages, "" locally). Mirrors next.config.mjs. */
+/** Base path the site is served under ("/mcp-for-divi" on GitHub Pages, "" locally). Mirrors next.config.mjs. */
 export const basePath = (() => {
   const env = process.env.NEXT_PUBLIC_BASE_PATH;
   if (!env || env === '/') return '';
@@ -18,7 +18,7 @@ export const basePath = (() => {
 
 export const siteOrigin = 'https://mrdemonwolf.github.io';
 export const siteUrl = `${siteOrigin}${basePath}`;
-export const repoUrl = 'https://github.com/MrDemonWolf/divi-mcp';
+export const repoUrl = 'https://github.com/MrDemonWolf/mcp-for-divi';
 export const releasesUrl = `${repoUrl}/releases`;
 
 /** A public asset path with the base path in front (for plain <img> and <link> tags). */

@@ -17,7 +17,7 @@ const CLIENTS = [
   {
     id: 'gemini',
     label: 'Gemini CLI',
-    lines: ['gemini extensions install https://github.com/MrDemonWolf/divi-mcp'],
+    lines: ['gemini extensions install https://github.com/MrDemonWolf/mcp-for-divi'],
   },
 ] as const;
 
