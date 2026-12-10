@@ -7,5 +7,5 @@ import type { ReactNode } from 'react';
 
 /** Root provider with the static search dialog. */
 export function Provider({ children }: { children: ReactNode }) {
-  return <RootProvider search={{ SearchDialog }}>{children}</RootProvider>;
+  return <RootProvider search={{ SearchDialog }} theme={{ defaultTheme: 'dark' }}>{children}</RootProvider>;
 }

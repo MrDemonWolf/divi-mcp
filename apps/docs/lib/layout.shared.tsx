@@ -19,9 +19,9 @@ export function baseOptions(): BaseLayoutProps {
     },
     githubUrl: repoUrl,
     links: [
-      { text: 'Docs', url: '/docs', active: 'nested-url' },
-      { text: 'Tools', url: '/docs/tools', active: 'url' },
-      { text: 'Changelog', url: '/docs/changelog', active: 'url' },
+      { text: 'Docs', url: '/docs', active: 'none' },
+      { text: 'Tools', url: '/docs/tools', active: 'none' },
+      { text: 'Changelog', url: '/docs/changelog', active: 'none' },
     ],
     themeSwitch: { enabled: true, mode: 'light-dark-system' },
     searchToggle: { enabled: true },

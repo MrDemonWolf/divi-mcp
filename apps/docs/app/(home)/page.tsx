@@ -2,296 +2,311 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { assetPath, repoUrl } from '@/lib/site';
+import { ArrowLeftRight, Library, ListTree, Palette, PanelTop, Search } from 'lucide-react';
+import { HeroDemo } from '@/components/hero-demo';
+import { InstallTabs } from '@/components/install-tabs';
+import { assetPath, releasesUrl, repoUrl } from '@/lib/site';
 
 export const metadata: Metadata = {
   alternates: { canonical: './' },
 };
 
-const NODES = [
-  { title: 'AI client', sub: 'Claude Code, Codex, Gemini CLI', tone: 'plain' },
-  { title: 'divi-mcp server', sub: 'runs on your computer', tone: 'accent' },
-  { title: 'MCP Bridge for Divi', sub: 'small WordPress plugin', tone: 'plain' },
-  { title: 'Your WordPress site', sub: 'Divi 5 pages and Theme Builder', tone: 'plain' },
-] as const;
-
-const LINKS = ['MCP over stdio', 'REST + Application Password', 'Divi’s own APIs'];
-
-/** Left-to-right flow for wide screens. */
-function FlowWide() {
-  const w = 210;
-  const gap = 66;
+/** Numbered section tag, shared by every section (same spine as WolfWave's landing). */
+function Kicker({ index, children }: { index: string; children: React.ReactNode }) {
   return (
-    <svg
-      className="dm-flow dm-flow-wide"
-      viewBox="0 0 1062 246"
-      role="img"
-      aria-labelledby="flow-wide-title"
-    >
-      <title id="flow-wide-title">
-        AI client talks MCP to the divi-mcp server on your computer, which calls the MCP Bridge for Divi plugin over
-        REST, which edits your WordPress site through Divi&apos;s own APIs.
-      </title>
-      <defs>
-        <marker id="dm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0 0 L10 5 L0 10 z" className="dm-flow-arrowhead" />
-        </marker>
-      </defs>
-      <rect x="1" y="1" width={w * 2 + gap + 21} height="212" rx="16" className="dm-flow-zone" />
-      <text x="16" y="26" className="dm-flow-zone-label">Your computer</text>
-      <rect x={w * 2 + gap * 2} y="1" width={w * 2 + gap + 21} height="212" rx="16" className="dm-flow-zone" />
-      <text x={w * 2 + gap * 2 + 15} y="26" className="dm-flow-zone-label">Your web host</text>
-      {NODES.map((n, i) => {
-        const x = 11 + i * (w + gap);
-        return (
-          <g key={n.title}>
-            <rect x={x} y="62" width={w} height="104" rx="12" className={`dm-flow-node is-${n.tone}`} />
-            <text x={x + w / 2} y="108" textAnchor="middle" className={`dm-flow-title is-${n.tone}`}>
-              {n.title}
-            </text>
-            <text x={x + w / 2} y="134" textAnchor="middle" className={`dm-flow-sub is-${n.tone}`}>
-              {n.sub}
-            </text>
-          </g>
-        );
-      })}
-      {LINKS.map((label, i) => {
-        const x1 = 11 + w + i * (w + gap) + 4;
-        const x2 = x1 + gap - 8;
-        return (
-          <g key={label}>
-            <line x1={x1} y1="114" x2={x2} y2="114" className="dm-flow-line" markerEnd="url(#dm-arrow)" />
-            <text x={(x1 + x2) / 2} y="240" textAnchor="middle" className="dm-flow-link">
-              {label}
-            </text>
-            <line x1={(x1 + x2) / 2} y1="122" x2={(x1 + x2) / 2} y2="224" className="dm-flow-tick" />
-          </g>
-        );
-      })}
-    </svg>
+    <span className="dm-kicker">
+      <span className="dm-kicker-num">{index}</span>
+      {children}
+    </span>
   );
 }
 
-/** Top-to-bottom flow for phones. */
-function FlowTall() {
-  const h = 76;
-  const gap = 58;
+function CenterHead({ index, kicker, title, sub }: { index: string; kicker: string; title: string; sub?: string }) {
   return (
-    <svg className="dm-flow dm-flow-tall" viewBox="0 0 320 520" role="img" aria-labelledby="flow-tall-title">
-      <title id="flow-tall-title">
-        AI client, then divi-mcp server on your computer, then MCP Bridge for Divi plugin, then your WordPress site.
-      </title>
-      <defs>
-        <marker id="dm-arrow-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0 0 L10 5 L0 10 z" className="dm-flow-arrowhead" />
-        </marker>
-      </defs>
-      {NODES.map((n, i) => {
-        const y = 6 + i * (h + gap);
-        return (
-          <g key={n.title}>
-            <rect x="1" y={y} width="318" height={h} rx="12" className={`dm-flow-node is-${n.tone}`} />
-            <text x="160" y={y + 33} textAnchor="middle" className={`dm-flow-title is-${n.tone}`}>
-              {n.title}
-            </text>
-            <text x="160" y={y + 56} textAnchor="middle" className={`dm-flow-sub is-${n.tone}`}>
-              {n.sub}
-            </text>
-          </g>
-        );
-      })}
-      {LINKS.map((label, i) => {
-        const y1 = 6 + h + i * (h + gap) + 4;
-        const y2 = y1 + gap - 8;
-        return (
-          <g key={label}>
-            <line x1="40" y1={y1} x2="40" y2={y2} className="dm-flow-line" markerEnd="url(#dm-arrow-t)" />
-            <text x="58" y={(y1 + y2) / 2 + 5} className="dm-flow-link">
-              {label}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <div className="dm-center-head">
+      <Kicker index={index}>{kicker}</Kicker>
+      <h2 className="dm-display dm-h2">{title}</h2>
+      {sub ? <p className="dm-sub">{sub}</p> : null}
+    </div>
   );
 }
-
-const WRITE_STEPS = [
-  {
-    name: 'Checksum guard',
-    body: 'Every edit carries the checksum from your last read. If anyone changed the page since, the write is refused and nothing is saved.',
-  },
-  {
-    name: 'Structure check',
-    body: 'The new page is checked against Divi’s own module catalog: section, row, column, child modules, unknown names. An edit that adds errors is refused before saving.',
-  },
-  {
-    name: 'Lock and snapshot',
-    body: 'The plugin takes a lock and snapshots the current version. Every write, every time. Old snapshots are pruned daily.',
-  },
-  {
-    name: 'Write and read back',
-    body: 'The bytes are written, then read back. If WordPress stored anything different, the write is reverted.',
-  },
-  {
-    name: 'Undo',
-    body: 'List snapshots and restore any of them. A restore is snapshotted too, so you can undo the undo.',
-  },
-];
 
 const FEATURES = [
   {
-    name: 'Pages as a tree',
-    body: 'Outline a page, find blocks by module, label or text, then set attributes, insert, replace, remove or move by path. Blocks you did not touch keep their exact bytes.',
-    href: '/docs/tools',
+    icon: ListTree,
+    title: 'Pages as a tree.',
+    body: 'Your AI reads an outline, finds a block by name or text, and changes just that block. Everything it did not touch keeps its exact bytes.',
+    href: '/docs/tools#divi_page_edit',
+    cta: 'Editing tools',
   },
   {
-    name: 'Theme Builder',
-    body: 'Create the site-wide header and footer, or templates for specific pages. Edit any header or footer layout with the same snapshotted tree edits.',
+    icon: PanelTop,
+    title: 'Header and footer too.',
+    body: 'Create the site-wide header and footer in the Theme Builder, or templates for chosen pages, with the same checked, undoable edits.',
     href: '/docs/theme-builder',
+    cta: 'Theme Builder',
   },
   {
-    name: 'Colors, variables and presets',
-    body: 'Read and change global colors, design variables and presets through Divi’s own API, with a site-wide snapshot before every change.',
+    icon: Palette,
+    title: 'Your colors, not new ones.',
+    body: 'Global colors, design variables and presets change through Divi’s own API, with one site-wide undo.',
     href: '/docs/design-system',
+    cta: 'Design system',
   },
   {
-    name: 'SEO',
-    body: 'Title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress. Bulk changes go through a plan you review first.',
-    href: '/docs/seo',
-  },
-  {
-    name: 'Cross-site transfer',
-    body: 'Copy a page or a header, body or footer between your sites. It carries the colors, variables, presets and images the layout uses.',
-    href: '/docs/transfer',
-  },
-  {
-    name: 'Divi Library',
-    body: 'Save a section, row or module to the library and reuse it. Global items stay linked: edit one once and every page that uses it changes, with a snapshot like any other edit.',
+    icon: Library,
+    title: 'Reuse with the Library.',
+    body: 'Save a section to the Divi Library. Make it global and one edit updates every page that uses it.',
     href: '/docs/tools#divi_library',
+    cta: 'Divi Library',
   },
   {
-    name: 'Everyday WordPress',
-    body: 'Posts and pages, categories and tags, media uploads with alt text, classic menus and the site title, through core WordPress REST. Divi layouts are refused there and stay with the validated Divi tools.',
-    href: '/docs/tools#wordpress-tools',
+    icon: Search,
+    title: 'SEO in bulk.',
+    body: 'Titles, descriptions and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress. Review a plan, then apply it.',
+    href: '/docs/seo',
+    cta: 'SEO',
+  },
+  {
+    icon: ArrowLeftRight,
+    title: 'Copy between sites.',
+    body: 'Move a page or header from staging to live. The colors, presets and images it uses come along.',
+    href: '/docs/transfer',
+    cta: 'Transfer',
+  },
+];
+
+const SAFE_STEPS = [
+  {
+    title: 'It checks your last read.',
+    body: 'Every edit carries the checksum of the page it was based on. If someone changed the page since, nothing is saved.',
+  },
+  {
+    title: 'It checks Divi’s rules.',
+    body: 'Sections, rows, columns and modules are checked against Divi’s own module catalog. An edit that breaks the structure is refused.',
+  },
+  {
+    title: 'It keeps the old version.',
+    body: 'A snapshot is taken first and the save is read back. Restore any snapshot later; the restore can be undone too.',
+  },
+];
+
+const FLOW = [
+  { title: 'Your AI app', sub: 'Claude Code, Codex or Gemini CLI', link: 'MCP' },
+  { title: 'divi-mcp', sub: 'runs on your computer', link: 'REST with an Application Password', accent: true },
+  { title: 'MCP Bridge for Divi', sub: 'small plugin on your site', link: 'Divi’s own APIs' },
+  { title: 'Your Divi 5 site', sub: 'pages, Theme Builder, Library' },
+];
+
+const FAQ = [
+  {
+    q: 'Does it work with Divi 4?',
+    a: 'No. divi-mcp reads and writes Divi 5 block markup. A page still in the Divi 4 format needs to be opened and saved in the Divi 5 builder first, which converts it.',
+  },
+  {
+    q: 'Can it break my pages?',
+    a: 'Every change is checked against your last read and Divi’s module rules, snapshotted first, and read back after saving. If anything looks wrong, restore a snapshot.',
+  },
+  {
+    q: 'What can the AI change?',
+    a: 'Only what the WordPress user behind its Application Password can change. An Editor can edit pages but not the site-wide header, footer or design settings.',
+  },
+  {
+    q: 'Does it send my site data anywhere?',
+    a: 'It talks only to the sites you configure. Nothing goes to MrDemonWolf.',
+  },
+  {
+    q: 'Does it work with ChatGPT or Claude on the web?',
+    a: 'Not yet. Today it runs in AI apps on your computer: Claude Code, Codex, Gemini CLI and other MCP clients.',
+  },
+  {
+    q: 'Does it cost anything?',
+    a: 'No. divi-mcp and the WordPress plugin are free and open source under GPL-3.0-or-later. You need your own Divi 5 license.',
   },
 ];
 
 export default function HomePage() {
   return (
     <main className="dm-home">
-      <section className="dm-hero">
-        <div className="dm-wrap">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={assetPath('/divi-mcp-logo-horizontal.png')}
-            alt="divi-mcp"
-            width={1180}
-            height={300}
-            className="dm-hero-logo"
-          />
-          <h1 className="dm-hero-title">Let your AI edit Divi 5 pages without breaking them.</h1>
-          <p className="dm-hero-lede">
-            divi-mcp is an MCP server and a small WordPress plugin that let Claude, Codex or any MCP client read and edit
-            Divi 5 pages as a tree. Every write is version-checked, snapshotted and verified.
-          </p>
-          <div className="dm-actions">
-            <Link href="/docs/getting-started" className="dm-btn dm-btn-primary">
-              Get started
-            </Link>
-            <a href={repoUrl} className="dm-btn dm-btn-ghost" target="_blank" rel="noopener noreferrer">
-              View on GitHub
-            </a>
-          </div>
-          <p className="dm-hero-meta">Free and open source. GPL-3.0-or-later. Works with Divi 5 on WordPress 6.5 or later.</p>
-        </div>
-      </section>
-
-      <section className="dm-section" aria-labelledby="how">
-        <div className="dm-wrap">
-          <h2 id="how" className="dm-h2">How it works</h2>
-          <p className="dm-section-lede">
-            The server runs on your computer next to your AI app. It parses Divi&apos;s block markup and makes the edits.
-            The plugin on your site only moves raw bytes, guards every write and talks to Divi.
-          </p>
-          <div className="dm-flow-box">
-            <FlowWide />
-            <FlowTall />
-          </div>
-          <p className="dm-note">
-            divi-mcp talks only to the sites you configure. It sends no data to MrDemonWolf or anyone else.
-          </p>
-        </div>
-      </section>
-
-      <section className="dm-section dm-section-tint" aria-labelledby="safety">
-        <div className="dm-wrap dm-split">
-          <div>
-            <h2 id="safety" className="dm-h2">Every write takes the same safe path</h2>
-            <p className="dm-section-lede">
-              AI agents make mistakes. The point of divi-mcp is that a mistake costs you one undo, not a rebuilt page.
-              There is no unguarded write route.
+      <section className="dm-hero-band">
+        <div className="dm-hero">
+          <div className="dm-hero-copy">
+            <h1 className="dm-display dm-hero-headline">
+              Your AI edits Divi.
+              <br />
+              <span className="dm-brand-text">You keep every version.</span>
+            </h1>
+            <p className="dm-hero-lede">
+              divi-mcp lets Claude, Codex and other AI apps change your Divi 5 pages one block at a time. Every change
+              is checked, saved with a snapshot, and easy to undo.
             </p>
-            <Link href="/docs/safety" className="dm-text-link">
-              Read how writes are guarded
-            </Link>
+            <div className="dm-actions">
+              <Link href="/docs/getting-started" className="dm-btn dm-btn-primary">
+                Get started
+              </Link>
+              <a href={repoUrl} className="dm-btn dm-btn-ghost" target="_blank" rel="noopener noreferrer">
+                View on GitHub
+              </a>
+            </div>
+            <p className="dm-hero-meta">Free and open source. Works with Divi 5 on WordPress 6.5 or later.</p>
           </div>
-          <ol className="dm-steps">
-            {WRITE_STEPS.map((s) => (
-              <li key={s.name}>
-                <h3>{s.name}</h3>
-                <p>{s.body}</p>
+          <HeroDemo />
+        </div>
+      </section>
+
+      <section className="dm-band dm-band-alt">
+        <div className="dm-wrap">
+          <CenterHead
+            index="01"
+            kicker="What it does"
+            title="One server. Your whole Divi site."
+            sub="Pages, header and footer, design system, library and SEO, from the AI app you already use."
+          />
+          <ul className="dm-features">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="dm-feature">
+                <span className="dm-feature-icon" aria-hidden="true">
+                  <f.icon size={18} strokeWidth={2} />
+                </span>
+                <h3 className="dm-display">{f.title}</h3>
+                <p>{f.body}</p>
+                <Link href={f.href} className="dm-text-link">
+                  {f.cta}
+                </Link>
               </li>
             ))}
+          </ul>
+
+          <div className="dm-safe">
+            <div className="dm-safe-head">
+              <div>
+                <h3 className="dm-display">How a change stays safe</h3>
+                <p>Every write takes the same three steps. There is no unguarded way in.</p>
+              </div>
+              <Link href="/docs/safety" className="dm-text-link">
+                Read how writes are guarded
+              </Link>
+            </div>
+            <ol className="dm-steps">
+              {SAFE_STEPS.map((s, i) => (
+                <li key={s.title}>
+                  <span className="dm-step-num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <h4>{s.title}</h4>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section className="dm-band">
+        <div className="dm-wrap dm-split">
+          <div>
+            <Kicker index="02">How it connects</Kicker>
+            <h2 className="dm-display dm-h2">Your computer does the thinking. Your site stays in charge.</h2>
+            <p className="dm-sub dm-sub-left">
+              The server on your computer reads Divi’s markup and plans each edit. The small plugin on your site checks
+              permissions, saves, and talks to Divi. Your Application Password goes nowhere else.
+            </p>
+            <Link href="/docs" className="dm-text-link">
+              See the overview
+            </Link>
+          </div>
+          <div className="dm-window dm-flow">
+            <div className="dm-window-bar">
+              <span className="dm-dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="dm-window-title">How a request travels</span>
+            </div>
+            <ol className="dm-flow-list">
+              {FLOW.map((n) => (
+                <li key={n.title}>
+                  <div className={n.accent ? 'dm-flow-node is-accent' : 'dm-flow-node'}>
+                    <strong>{n.title}</strong>
+                    <span>{n.sub}</span>
+                  </div>
+                  {n.link ? <p className="dm-flow-link">{n.link}</p> : null}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section className="dm-band dm-band-alt">
+        <div className="dm-wrap">
+          <CenterHead index="03" kicker="Install" title="Set up in three steps." />
+          <ol className="dm-install-steps">
+            <li>
+              <h3 className="dm-display">Add the plugin to WordPress.</h3>
+              <p>
+                Download <code>mcp-bridge-for-divi-&lt;version&gt;.zip</code> from the{' '}
+                <a href={`${releasesUrl}/latest`} target="_blank" rel="noopener noreferrer">
+                  latest release
+                </a>
+                , then upload it under Plugins, Add New. Updates show up on the Plugins screen after that.
+              </p>
+            </li>
+            <li>
+              <h3 className="dm-display">Add divi-mcp to your AI app.</h3>
+              <InstallTabs />
+            </li>
+            <li>
+              <h3 className="dm-display">Connect your site.</h3>
+              <p>
+                Create an Application Password in WordPress and add the site to divi-mcp.{' '}
+                <Link href="/docs/getting-started">Getting started</Link> walks through it.
+              </p>
+            </li>
           </ol>
         </div>
       </section>
 
-      <section className="dm-section" aria-labelledby="features">
+      <section className="dm-band">
         <div className="dm-wrap">
-          <h2 id="features" className="dm-h2">What it can do</h2>
-          <dl className="dm-features">
-            {FEATURES.map((f) => (
-              <div key={f.name} className="dm-feature">
-                <dt>
-                  <Link href={f.href}>{f.name}</Link>
-                </dt>
-                <dd>{f.body}</dd>
-              </div>
+          <CenterHead index="04" kicker="Questions" title="Before you connect a site." />
+          <div className="dm-faq-list">
+            {FAQ.map((f) => (
+              <details key={f.q} className="dm-faq">
+                <summary>
+                  <span>{f.q}</span>
+                  <span className="dm-faq-plus" aria-hidden="true">
+                    +
+                  </span>
+                </summary>
+                <p>{f.a}</p>
+              </details>
             ))}
-          </dl>
-          <p className="dm-note">
-            Also: rendered-text checks, byte-for-byte page duplicates, cache flushes through Divi&apos;s own API,
-            several named sites in one server, SQLite sites such as WordPress Studio, and one-click plugin updates from GitHub Releases.
+          </div>
+          <p className="dm-more">
+            More in the <Link href="/docs/faq">full FAQ</Link>.
           </p>
         </div>
       </section>
 
-      <section className="dm-section dm-cta" aria-labelledby="install">
-        <div className="dm-wrap dm-split">
-          <div>
-            <h2 id="install" className="dm-h2">Install it</h2>
-            <p className="dm-section-lede">
-              Two parts: the MCP Bridge for Divi plugin on your WordPress site, and the divi-mcp plugin in your AI app.
-              Then you tell divi-mcp which site to use.
-            </p>
-            <div className="dm-actions">
-              <Link href="/docs/getting-started" className="dm-btn dm-btn-primary">
-                Read Getting started
-              </Link>
-            </div>
+      <section className="dm-band dm-band-alt dm-final">
+        <div className="dm-wrap">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={assetPath('/divi-mcp-mark.svg')} alt="" aria-hidden="true" className="dm-final-mark" />
+          <h2 className="dm-display dm-final-title">
+            Ask for a change.
+            <br />
+            <span className="dm-brand-text">Undo it if you don’t like it.</span>
+          </h2>
+          <div className="dm-actions dm-actions-center">
+            <Link href="/docs/getting-started" className="dm-btn dm-btn-primary">
+              Get started
+            </Link>
+            <Link href="/docs" className="dm-btn dm-btn-ghost">
+              Read the docs
+            </Link>
           </div>
-          <pre className="dm-code" aria-label="Install commands for Claude Code">
-            <code>
-              <span className="dm-code-dim"># Claude Code</span>
-              {'\n'}claude plugin marketplace add MrDemonWolf/agent-den
-              {'\n'}claude plugin install divi-mcp@mrdemonwolf
-              {'\n\n'}
-              <span className="dm-code-dim"># Codex</span>
-              {'\n'}codex plugin marketplace add MrDemonWolf/agent-den
-              {'\n'}codex plugin add divi-mcp@mrdemonwolf
-            </code>
-          </pre>
         </div>
       </section>
     </main>
