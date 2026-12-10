@@ -9,13 +9,14 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Features
 
-- **Small tool surface** - 11 tools (about 10 KB of definitions), grouped into toolsets.
+- **Small tool surface** - 12 tools, grouped into toolsets.
 - **Tree editing** - Outline a page, find blocks by module, label or text, then set attrs, insert, replace, remove or move by path.
 - **Lossless** - Blocks you didn't touch keep their exact bytes.
 - **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
 - **Undo** - List and restore snapshots; restores are snapshotted too.
 - **Structure validation** - Every write is checked against Divi's own module catalog: sections, rows, columns, child modules and unknown module names. An edit that would break the structure is refused before anything is saved; legacy quirks already on a page never block you.
 - **Theme Builder** - Create the site-wide header and footer, or templates for specific pages, and edit any header/footer layout with the same snapshotted tree edits.
+- **SEO** - Title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress. Change one page, or plan a bulk change, review the diff, and apply it; a plan is refused if anything changed in between. Every SEO change can be undone.
 - **Check and copy** - Read the rendered page text to verify output; duplicate a page byte-for-byte.
 - **Runs anywhere WordPress does** - MySQL hosts, LocalWP, wp-env, and SQLite sites like WordPress Studio.
 - **Native Divi** - Cache flush and design data go through Divi's own APIs.

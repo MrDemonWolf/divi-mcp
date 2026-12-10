@@ -59,6 +59,35 @@ final class Snapshots {
 		return $id;
 	}
 
+	/**
+	 * Snapshot a set of post meta keys (e.g. SEO fields) instead of content.
+	 * Absent keys are recorded as null so a restore deletes them again.
+	 *
+	 * @return int|\WP_Error Snapshot id.
+	 */
+	public static function create_meta( int $post_id, array $keys, string $reason ) {
+		$values = array();
+		foreach ( $keys as $key ) {
+			$values[ $key ] = metadata_exists( 'post', $post_id, $key ) ? get_post_meta( $post_id, $key, true ) : null;
+		}
+		$id = wp_insert_post(
+			array(
+				'post_type'   => self::POST_TYPE,
+				'post_status' => 'private',
+				'post_parent' => $post_id,
+				'post_title'  => mb_substr( sanitize_text_field( $reason ), 0, 200 ),
+				'post_author' => get_current_user_id(),
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		add_post_meta( $id, '_mdw_dmcp_kind', 'meta', true );
+		add_post_meta( $id, '_mdw_dmcp_meta', wp_slash( wp_json_encode( $values ) ), true );
+		return $id;
+	}
+
 	public static function list_for( int $post_id ): array {
 		$posts = get_posts(
 			array(
@@ -77,6 +106,7 @@ final class Snapshots {
 					'id'       => $p->ID,
 					'post_id'  => $p->post_parent,
 					'date'     => mysql_to_rfc3339( $p->post_date_gmt ),
+					'kind'     => (string) ( get_post_meta( $p->ID, '_mdw_dmcp_kind', true ) ?: 'content' ),
 					'reason'   => $p->post_title,
 					'user'     => $author ? $author->user_login : '',
 					'checksum' => (string) get_post_meta( $p->ID, '_mdw_dmcp_checksum', true ),
@@ -96,6 +126,7 @@ final class Snapshots {
 		$meta = json_decode( (string) get_post_meta( $snapshot_id, '_mdw_dmcp_meta', true ), true );
 		return array(
 			'post_id' => (int) $p->post_parent,
+			'kind'    => (string) ( get_post_meta( $snapshot_id, '_mdw_dmcp_kind', true ) ?: 'content' ),
 			'content' => (string) get_post_meta( $snapshot_id, '_mdw_dmcp_content', true ),
 			'meta'    => is_array( $meta ) ? $meta : array(),
 		);

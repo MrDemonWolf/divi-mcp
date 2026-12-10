@@ -38,8 +38,19 @@ export interface WriteResult {
   link: string;
 }
 
+export interface SeoState {
+  id: number;
+  provider: string | null;
+  label?: string;
+  fields: Partial<Record<SeoField, string | boolean>>;
+  unsupported?: SeoField[];
+  snapshot_id?: number;
+}
+export type SeoField = 'title' | 'description' | 'focus_keyword' | 'canonical' | 'noindex';
+
 export interface Snapshot {
   id: number;
+  kind?: 'content' | 'meta';
   post_id: number;
   date: string;
   reason: string;
@@ -106,7 +117,7 @@ export class WpClient {
   listSnapshots(postId: number) {
     return this.request<Snapshot[]>('GET', '/snapshots', undefined, { post_id: postId });
   }
-  restoreSnapshot(id: number, expectedChecksum: string) {
+  restoreSnapshot(id: number, expectedChecksum?: string) {
     return this.request<WriteResult>('POST', `/snapshots/${id}/restore`, { expected_checksum: expectedChecksum });
   }
   design() {
@@ -116,6 +127,12 @@ export class WpClient {
   catalog(): Promise<Catalog | null> {
     this.catalogPromise ??= this.request<Catalog>('GET', '/schema').catch(() => null);
     return this.catalogPromise;
+  }
+  seoGet(id: number) {
+    return this.request<SeoState>('GET', `/posts/${id}/seo`);
+  }
+  seoSet(id: number, fields: Partial<Record<SeoField, string | boolean>>, reason: string) {
+    return this.request<SeoState>('PUT', `/posts/${id}/seo`, { fields, reason });
   }
   render(id: number) {
     return this.request<{ id: number; bytes: number; html: string }>('GET', `/posts/${id}/render`);

@@ -26,10 +26,22 @@ final class Schema {
 					(array) ( $meta['childrenName'] ?? array() ),
 					empty( $meta['childModuleName'] ) ? array() : array( $meta['childModuleName'] )
 				);
+				// Per attribute group: its setting keys, and for "decoration" the
+				// style keys under it (Divi's "advanced" lists are incomplete, so
+				// they are not sent and not checked).
+				$settings = array();
+				foreach ( (array) ( $meta['attributes'] ?? array() ) as $group => $def ) {
+					$keys = array();
+					foreach ( (array) ( $def['settings'] ?? array() ) as $key => $sub ) {
+						$keys[ $key ] = 'decoration' === $key && is_array( $sub ) ? array_keys( $sub ) : null;
+					}
+					$settings[ $group ] = (object) $keys;
+				}
 				$modules[ $meta['name'] ] = array(
 					'category' => (string) ( $meta['category'] ?? 'module' ),
 					'children' => array_values( array_unique( array_filter( array_map( 'strval', $children ) ) ) ),
 					'attrs'    => array_keys( (array) ( $meta['attributes'] ?? array() ) ),
+					'settings' => (object) $settings,
 				);
 			}
 		}

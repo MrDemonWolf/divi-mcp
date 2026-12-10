@@ -14,6 +14,8 @@ export interface ModuleInfo {
   category: string; // structure | module | child-module | fullwidth-module
   children: string[];
   attrs: string[];
+  /** group -> setting key -> decoration style keys (null = not checked). Absent on plugin 0.3.0. */
+  settings?: Record<string, Record<string, string[] | null>>;
 }
 
 export interface Catalog {
@@ -123,7 +125,26 @@ export function validate(doc: Block[], catalog: Catalog): Issue[] {
     if (!('builderVersion' in b.attrs)) add('warning', 'missing_builder_version', path, b, 'No builderVersion attr; Divi may migrate this block on next open.');
     const known = new Set([...info!.attrs, ...COMMON_ATTRS]);
     for (const key of Object.keys(b.attrs)) {
-      if (!known.has(key)) add('warning', 'unknown_attr_group', path, b, `Attribute group "${key}" is not defined for ${shortName(name)}; Divi will ignore it.`);
+      if (!known.has(key)) {
+        add('warning', 'unknown_attr_group', path, b, `Attribute group "${key}" is not defined for ${shortName(name)}; Divi will ignore it.`);
+        continue;
+      }
+      const groupSettings = info!.settings?.[key];
+      const value = b.attrs[key];
+      if (!groupSettings || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+      for (const [setting, inner] of Object.entries(value as Record<string, unknown>)) {
+        if (!(setting in groupSettings)) {
+          add('warning', 'unknown_setting', path, b, `"${key}.${setting}" is not a ${shortName(name)} setting (expected ${Object.keys(groupSettings).join(', ')}); Divi will ignore it.`);
+          continue;
+        }
+        const styles = groupSettings[setting];
+        if (!styles || !inner || typeof inner !== 'object' || Array.isArray(inner)) continue;
+        for (const style of Object.keys(inner as Record<string, unknown>)) {
+          if (!styles.includes(style)) {
+            add('warning', 'unknown_style', path, b, `"${key}.${setting}.${style}" is not a ${shortName(name)} style option; Divi will ignore it.`);
+          }
+        }
+      }
     }
     const raw = JSON.stringify(b.attrs);
     for (const m of raw.matchAll(/var\(\s*--([a-zA-Z0-9_-]+)/g)) {

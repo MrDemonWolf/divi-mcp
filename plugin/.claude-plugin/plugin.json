@@ -1,6 +1,6 @@
 {
   "name": "divi-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Edit Divi 5 WordPress pages as a tree, with version-checked writes and automatic snapshots.",
   "author": { "name": "MrDemonWolf, Inc.", "url": "https://mrdemonwolf.com" },
   "homepage": "https://github.com/MrDemonWolf/divi-mcp",

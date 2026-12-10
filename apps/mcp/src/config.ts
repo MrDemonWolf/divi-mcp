@@ -117,7 +117,7 @@ export function loadConfig(env = process.env): Config {
   for (const s of sites.values()) assertSafeUrl(s);
 
   const toolsets = new Set(
-    (env.DIVI_MCP_TOOLSETS ?? 'pages,design,theme-builder').split(',').map((s) => s.trim()).filter(Boolean),
+    (env.DIVI_MCP_TOOLSETS ?? 'pages,design,theme-builder,seo').split(',').map((s) => s.trim()).filter(Boolean),
   );
   return { defaultSite, sites, toolsets };
 }

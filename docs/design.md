@@ -48,6 +48,7 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | `divi_page_list`, `divi_page_get` (outline / node / markup / rendered / validate), `divi_page_find`, `divi_page_edit`, `divi_page_write`, `divi_page_create` (new or `from_id` duplicate), `divi_snapshots` | pages |
 | `divi_design_get`, `divi_cache_flush` | design |
 | `divi_theme_builder` (list / save) | theme-builder |
+| `divi_seo` (get / set / plan / apply) | seo |
 
 Verified live with `bun run e2e` on wp-env (MySQL) and WordPress Studio
 (SQLite), WordPress 7.1–7.2 + Divi 5.18.2: create → render → find → dry run →
@@ -66,14 +67,17 @@ again if any step fails.
 **Done in 0.3.0: structure validation**
 The plugin serves Divi's own catalog (`ModuleRegistration::get_all_core_modules_metadata()` + every registered block type). `src/validate.ts` checks every write: unknown module names, section/row/column nesting, child modules outside their parent, wrong or extra children, fullwidth placement. Warnings: missing `builderVersion`, attribute groups the module does not define, `var(--x)` that is not a `gcid-`/`gvid-` token. A write is refused only when it adds errors (`newErrors`), so legacy quirks never block unrelated edits. Divi has no server-side validator; none of the open-source Divi MCPs checks nesting either.
 
+**Done in 0.4.0: settings checks and SEO**
+- Validation also checks each group's setting keys (`meta`, `advanced`, `decoration`, `innerContent`) and the style keys under `decoration`, as warnings. Divi's metadata lists for `advanced` are incomplete (rows use `advanced.flexColumnStructure`, which is not listed), so those are not checked.
+- `divi_seo`: Rank Math, Yoast SEO, The SEO Framework, SEOPress, detected by loaded constants/classes, not pinned versions. Fields: title, description, focus_keyword, canonical, noindex. Each write snapshots the provider's raw meta (`kind: meta` snapshots; restore needs no checksum). Bulk is stateless: `plan` returns a sha256 over the touched fields' current values plus the proposal; `apply` recomputes it and refuses on any difference. Yoast's indexable is rebuilt after a write. Verified live with Rank Math 1.0.284 (newer than the versions DiviOps pins). Note: Rank Math prints nothing in `<head>` until its setup wizard is completed or skipped.
+
 **Next: correctness**
-- Attribute-level checks inside groups (e.g. `button.decoration.button` paths), from the per-module metadata `attributes` tree.
+- Save through Divi's own path, like the Visual Builder.
 - Save through Divi's `SavingUtility::prepare_content_for_db()` and the `divi_visual_builder_rest_*` save hooks, like the Visual Builder does.
 - Global-layout guard: refuse a write that changes `divi/global-layout` wrappers.
 
 **Then: the Pro-style extras**
 - **Design writes:** `GlobalData::set_global_variables()` (Divi's own lock + stale check), `set_global_colors()`, `GlobalPreset::save_data()`, snapshotted, one CSS rebuild per batch.
-- **SEO** (`seo` toolset): single page, then `plan` (1–50 pages, hashed, expires) → `apply` → `undo`. Providers: Yoast, Rank Math, TSF, SEOPress, detected by capability rather than pinned versions.
 - **Header/footer transfer** (`transfer` toolset): export via Divi's `PortabilityPost` JSON (layout + presets + colors + variables), plan against the target (resolved / collision / missing per reference), apply with remapping, all through the guarded path.
 - **Remote HTTP + OAuth** endpoint inside the plugin, for Claude/ChatGPT directory listing.
 

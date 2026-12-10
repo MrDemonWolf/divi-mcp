@@ -19,6 +19,10 @@ case "$cmd" in
     "${WP_ENV[@]}" start
     "${WP_ENV[@]}" run cli wp theme activate Divi
     "${WP_ENV[@]}" run cli wp plugin activate mcp-bridge-for-divi
+    # Rank Math for the SEO checks; marking its wizard skipped turns on its <head> output.
+    "${WP_ENV[@]}" run cli wp plugin install seo-by-rank-math --activate >/dev/null
+    "${WP_ENV[@]}" run cli wp option update rank_math_registration_skip 1 >/dev/null
+    "${WP_ENV[@]}" run cli wp option update rank_math_wizard_completed 1 >/dev/null
     "${WP_ENV[@]}" run cli wp rewrite structure '/%postname%/' --hard >/dev/null
     "${WP_ENV[@]}" run cli wp user application-password delete admin --all >/dev/null 2>&1 || true
     pass=$("${WP_ENV[@]}" run cli wp user application-password create admin divi-mcp --porcelain 2>/dev/null | tail -1 | tr -d '\r')

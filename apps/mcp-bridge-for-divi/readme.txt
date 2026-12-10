@@ -4,7 +4,7 @@ Tags: divi, mcp, ai, rest-api, page-builder
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,6 +34,11 @@ affiliated with or endorsed by Elegant Themes.
 3. Add the site to the divi-mcp server's sites.json.
 
 == Changelog ==
+
+= 0.4.0 =
+* SEO: read and set title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress, detected by what is active rather than by version.
+* Every SEO change is snapshotted and can be restored like a content edit.
+* Validation catalog now includes each module's setting and style keys, so misplaced or misspelled settings are reported.
 
 = 0.3.0 =
 * Module catalog route for structure validation, read from Divi's own module registry plus every registered block type (third-party Divi modules count as known).

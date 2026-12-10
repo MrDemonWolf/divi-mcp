@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "divi-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Edit Divi 5 WordPress pages as a tree, with version-checked writes and automatic snapshots.",
   "author": {
     "name": "MrDemonWolf, Inc.",

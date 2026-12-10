@@ -34,6 +34,8 @@ final class Rest {
 		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
 		self::route( "/posts/$id/render", WP_REST_Server::READABLE, 'render', array( self::class, 'can_edit_post' ) );
 		self::route( "/posts/$id/duplicate", WP_REST_Server::CREATABLE, 'duplicate', array( self::class, 'can_duplicate' ) );
+		self::route( "/posts/$id/seo", WP_REST_Server::READABLE, 'seo_get', array( self::class, 'can_edit_post' ) );
+		self::route( "/posts/$id/seo", WP_REST_Server::EDITABLE, 'seo_set', array( self::class, 'can_edit_post' ) );
 		self::route( '/schema', WP_REST_Server::READABLE, 'schema', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
@@ -334,6 +336,18 @@ final class Rest {
 	public static function restore_snapshot( WP_REST_Request $r ) {
 		$snap = Snapshots::get( (int) $r['id'] );
 		$id   = $snap['post_id'];
+		if ( 'meta' === $snap['kind'] ) {
+			// A meta snapshot (SEO fields): snapshot the current values, then put the old ones back.
+			$undo = Snapshots::create_meta( $id, array_keys( $snap['meta'] ), 'before restore of snapshot ' . (int) $r['id'] );
+			if ( is_wp_error( $undo ) ) {
+				return $undo;
+			}
+			foreach ( $snap['meta'] as $key => $value ) {
+				null === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, wp_slash( $value ) );
+			}
+			clean_post_cache( $id );
+			return array( 'id' => $id, 'kind' => 'meta', 'restored' => array_keys( $snap['meta'] ), 'snapshot_id' => $undo ) + Seo::get( $id );
+		}
 		return self::guarded_write(
 			$id,
 			$snap['content'],
@@ -429,5 +443,18 @@ final class Rest {
 
 	public static function schema(): array {
 		return Schema::catalog();
+	}
+
+	public static function seo_get( WP_REST_Request $r ): array {
+		return array( 'id' => (int) $r['id'] ) + Seo::get( (int) $r['id'] );
+	}
+
+	public static function seo_set( WP_REST_Request $r ) {
+		$fields = $r['fields'];
+		if ( ! is_array( $fields ) || ! $fields ) {
+			return new WP_Error( 'mdw_dmcp_bad_seo_field', 'fields must be an object with at least one of: ' . implode( ', ', Seo::FIELDS ), array( 'status' => 400 ) );
+		}
+		$res = Seo::set( (int) $r['id'], $fields, (string) ( $r['reason'] ?: 'seo update' ) );
+		return is_wp_error( $res ) ? $res : array( 'id' => (int) $r['id'] ) + $res;
 	}
 }

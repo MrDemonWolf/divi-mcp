@@ -13,7 +13,10 @@ const catalog: Catalog = {
     'divi/column': { category: 'structure', children: [], attrs: ['module'] },
     'divi/column-inner': { category: 'structure', children: [], attrs: ['module'] },
     'divi/group': { category: 'structure', children: [], attrs: ['module'] },
-    'divi/text': { category: 'module', children: [], attrs: ['module', 'content'] },
+    'divi/text': {
+      category: 'module', children: [], attrs: ['module', 'content'],
+      settings: { module: { meta: null, advanced: null, decoration: ['background', 'spacing'] }, content: { innerContent: null, decoration: ['headingFont', 'bodyFont'] } },
+    },
     'divi/button': { category: 'module', children: [], attrs: ['module', 'button'] },
     'divi/accordion': { category: 'module', children: ['divi/accordion-item'], attrs: ['module', 'title'] },
     'divi/accordion-item': { category: 'child-module', children: [], attrs: ['module', 'title', 'content'] },
@@ -95,8 +98,25 @@ describe('structure', () => {
 
 describe('hints', () => {
   test('missing builderVersion, unknown attr group, foreign CSS variable', () => {
-    const m = page(good('<!-- wp:divi/text {"content":{"x":"var(--brand-pink)"},"color":"red"} /-->', leaf('text', ',"module":{"x":"var(--gcid-primary-color)"}')));
+    const m = page(good('<!-- wp:divi/text {"content":{"innerContent":"var(--brand-pink)"},"color":"red"} /-->', leaf('text', ',"module":{"decoration":{"background":"var(--gcid-primary-color)"}}')));
     expect(codes(m, 'warning').sort()).toEqual(['foreign_css_variable', 'missing_builder_version', 'unknown_attr_group']);
+  });
+});
+
+describe('settings', () => {
+  test('known settings and decoration styles pass; advanced is not second-guessed', () => {
+    const ok = leaf('text', ',"module":{"advanced":{"anything":{}},"decoration":{"spacing":{}}},"content":{"innerContent":{},"decoration":{"bodyFont":{}}}');
+    expect(codes(page(good(ok)), 'warning')).toEqual([]);
+  });
+
+  test('a misplaced setting and a misspelled style are flagged', () => {
+    const bad = leaf('text', ',"content":{"decorations":{},"decoration":{"bodyfont":{}}}');
+    expect(codes(page(good(bad)), 'warning').sort()).toEqual(['unknown_setting', 'unknown_style']);
+  });
+
+  test('catalogs without settings (plugin 0.3.0) skip the check', () => {
+    const bare = { ...catalog, modules: { ...catalog.modules, 'divi/text': { category: 'module', children: [], attrs: ['module', 'content'] } } };
+    expect(validate(parse(page(good(leaf('text', ',"content":{"decorations":{}}')))), bare)).toEqual([]);
   });
 });
 

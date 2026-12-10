@@ -22,6 +22,6 @@ foreach ( $ids as $id ) {
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'mdw_dmcp_lock_' ) . '%' ) );
 
 // Belt and braces: any orphaned meta from snapshots removed outside WordPress.
-foreach ( array( '_mdw_dmcp_content', '_mdw_dmcp_checksum', '_mdw_dmcp_meta' ) as $key ) {
+foreach ( array( '_mdw_dmcp_content', '_mdw_dmcp_checksum', '_mdw_dmcp_meta', '_mdw_dmcp_kind' ) as $key ) {
 	delete_post_meta_by_key( $key );
 }

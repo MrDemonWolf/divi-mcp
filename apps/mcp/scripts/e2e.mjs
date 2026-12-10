@@ -122,6 +122,31 @@ const broken = await call('divi_page_edit', { id, checksum: vck, ops: [
 ok(broken.error && /needs_section/.test(broken.text) && /child_outside_parent/.test(broken.text), 'an edit that breaks Divi structure is refused');
 ok(checksumOf((await call('divi_page_get', { id })).text) === vck, 'the refused edit saved nothing');
 
+// --- SEO (runs when an SEO plugin is active; scripts/dev-wp.sh installs Rank Math) ---
+const seo0 = await call('divi_seo', { action: 'get', id });
+if (seo0.json?.[0]?.provider) {
+  const headOf = async () => { const h = await (await fetch(created.json.link)).text(); return { title: h.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&amp;/g, '&'), robots: h.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? '' }; };
+  const seoSet = await call('divi_seo', { action: 'set', id, fields: { title: 'e2e SEO title & more', description: 'An end-to-end description that is long enough to look like a real meta description for a page.' } });
+  ok(!seoSet.error && (await headOf()).title === 'e2e SEO title & more', `SEO title reaches the page via ${seo0.json[0].label}`);
+  await call('divi_seo', { action: 'set', id, fields: { noindex: true } });
+  const ni = (await headOf()).robots;
+  await call('divi_seo', { action: 'set', id, fields: { noindex: false } });
+  const ix = (await headOf()).robots;
+  ok(/noindex/.test(ni) && !/noindex/.test(ix), 'noindex on and off reach the robots tag');
+  const items = [{ id, fields: { title: 'e2e bulk title' } }];
+  const seoPlan = await call('divi_seo', { action: 'plan', items });
+  await call('divi_seo', { action: 'set', id, fields: { title: 'changed after plan' } });
+  const seoStale = await call('divi_seo', { action: 'apply', items, plan_hash: seoPlan.json.plan_hash });
+  const seoPlan2 = await call('divi_seo', { action: 'plan', items });
+  const seoApply = await call('divi_seo', { action: 'apply', items, plan_hash: seoPlan2.json.plan_hash });
+  ok(seoStale.error && !seoApply.error && (await headOf()).title === 'e2e bulk title', 'bulk SEO: stale plan refused, fresh plan applied');
+  const seoUndo = await call('divi_snapshots', { id, restore: seoSet.json.snapshot_id });
+  const seoBack = await call('divi_seo', { action: 'get', id });
+  ok(!seoUndo.error && JSON.stringify(seoBack.json[0].fields) === JSON.stringify(seo0.json[0].fields), 'SEO undo restores the original fields');
+} else {
+  console.log('SKIP  SEO checks (no SEO plugin active)');
+}
+
 const design = await call('divi_design_get', { section: 'colors' });
 ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);
 
