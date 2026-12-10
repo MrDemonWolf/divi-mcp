@@ -88,6 +88,31 @@ final class Snapshots {
 		return $id;
 	}
 
+	/**
+	 * Site-wide snapshot of global colors and variables (post_parent 0).
+	 *
+	 * @param array<string,mixed> $state As returned by Design::current().
+	 * @return int|\WP_Error Snapshot id.
+	 */
+	public static function create_design( array $state, string $reason ) {
+		$id = wp_insert_post(
+			array(
+				'post_type'   => self::POST_TYPE,
+				'post_status' => 'private',
+				'post_parent' => 0,
+				'post_title'  => mb_substr( sanitize_text_field( $reason ), 0, 200 ),
+				'post_author' => get_current_user_id(),
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		add_post_meta( $id, '_mdw_dmcp_kind', 'design', true );
+		add_post_meta( $id, '_mdw_dmcp_meta', wp_slash( wp_json_encode( $state ) ), true );
+		return $id;
+	}
+
 	private static function kind_of( int $snapshot_id ): string {
 		$kind = (string) get_post_meta( $snapshot_id, '_mdw_dmcp_kind', true );
 		return '' === $kind ? 'content' : $kind;

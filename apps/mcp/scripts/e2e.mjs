@@ -27,7 +27,7 @@ const checksumOf = (t) => t.match(/checksum=([0-9a-f]{64})/)?.[1];
 
 const { tools } = await client.listTools();
 const bytes = JSON.stringify(tools).length;
-ok(tools.length <= 12, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
+ok(tools.length <= 14, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
 
 const sites = await call('divi_sites');
 const hs = sites.json?.[0];
@@ -146,6 +146,24 @@ if (seo0.json?.[0]?.provider) {
 } else {
   console.log('SKIP  SEO checks (no SEO plugin active)');
 }
+
+// --- Design writes through Divi's GlobalData API, with site-wide undo ---
+const designBefore = await call('divi_design_get', {});
+const dset = await call('divi_design_set', {
+  colors: { 'gcid-e2e-ink': { color: '#123456', label: 'e2e ink' } },
+  variables: { numbers: { 'gvid-e2e-gap': { value: '24px', label: 'e2e gap' } } },
+  reason: 'e2e',
+});
+const designAfter = await call('divi_design_get', {});
+ok(!dset.error && designAfter.json?.colors?.['gcid-e2e-ink']?.color === '#123456' && designAfter.json?.variables?.numbers?.['gvid-e2e-gap']?.value === '24px', 'design write adds a global color and a design variable');
+const designUndo = await call('divi_snapshots', { id: 0, restore: dset.json?.snapshot_id });
+const designRestored = await call('divi_design_get', {});
+const gapBefore = designBefore.json?.variables?.numbers?.['gvid-e2e-gap'];
+const gap = designRestored.json?.variables?.numbers?.['gvid-e2e-gap'];
+const gapOk = gapBefore ? gap?.value === gapBefore.value : !gap || gap.status === 'archived';
+const inkOk = !!designBefore.json?.colors?.['gcid-e2e-ink'] === !!designRestored.json?.colors?.['gcid-e2e-ink'];
+ok(!designUndo.error && inkOk && gapOk, 'design undo (divi_snapshots id=0) puts colors and variables back (new variables are archived; Divi never drops ids)');
+ok(JSON.stringify(Object.keys(designRestored.json?.colors ?? {}).sort()) === JSON.stringify(Object.keys(designBefore.json?.colors ?? {}).sort()), 'design undo leaves the original color set');
 
 const design = await call('divi_design_get', { section: 'colors' });
 ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);

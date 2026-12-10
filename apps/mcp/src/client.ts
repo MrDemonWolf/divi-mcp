@@ -51,7 +51,7 @@ export type SeoField = 'title' | 'description' | 'focus_keyword' | 'canonical' |
 
 export interface Snapshot {
   id: number;
-  kind?: 'content' | 'meta';
+  kind?: 'content' | 'meta' | 'design';
   post_id: number;
   date: string;
   reason: string;
@@ -167,6 +167,9 @@ export class WpClient {
   }
   saveTemplate(body: Record<string, unknown>) {
     return this.request<Record<string, unknown>>('POST', '/theme-builder/templates', body);
+  }
+  designSet(body: { colors?: Record<string, unknown>; variables?: Record<string, unknown>; reason?: string }) {
+    return this.request<{ snapshot_id: number; colors: unknown; variables: unknown }>('PUT', '/design', body);
   }
   flushCache(postId?: number) {
     return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});

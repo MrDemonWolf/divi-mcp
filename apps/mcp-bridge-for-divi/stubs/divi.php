@@ -31,6 +31,8 @@ namespace {
 		public static function clear_post_meta_caches( $post_ids ): void {}
 	}
 
+	function et_pb_is_allowed( string $action ): bool {}
+
 	/** Yoast's service locator. */
 	function YoastSEO(): object {}
 }
@@ -48,6 +50,10 @@ namespace ET\Builder\Packages\GlobalData {
 		public static function get_global_colors(): array {}
 		/** @return array<string,mixed> */
 		public static function get_global_variables(): array {}
+		/** @param array<string,mixed> $data */
+		public static function set_global_colors( array $data, bool $already_sanitized = false ): void {}
+		/** @param array<string,mixed> $data @param array<string,mixed>|null $expected_variables */
+		public static function set_global_variables( array $data, ?array $expected_variables = null ): ?\WP_Error {}
 	}
 	class GlobalPreset {
 		/** @return array<string,mixed> */

@@ -31,6 +31,7 @@ final class Rest {
 		self::route( '/snapshots', WP_REST_Server::READABLE, 'list_snapshots', array( self::class, 'can_edit_snapshot_parent' ) );
 		self::route( "/snapshots/$id/restore", WP_REST_Server::CREATABLE, 'restore_snapshot', array( self::class, 'can_restore' ) );
 		self::route( '/design', WP_REST_Server::READABLE, 'design', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/design', WP_REST_Server::EDITABLE, 'design_set', array( Design::class, 'can_manage' ) );
 		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
 		self::route( "/posts/$id/render", WP_REST_Server::READABLE, 'render', array( self::class, 'can_edit_post' ) );
 		self::route( "/posts/$id/duplicate", WP_REST_Server::CREATABLE, 'duplicate', array( self::class, 'can_duplicate' ) );
@@ -104,13 +105,18 @@ final class Rest {
 		return self::can_edit( (int) $r['id'] );
 	}
 
+	/** Post id 0 holds the site-wide design snapshots. */
 	public static function can_edit_snapshot_parent( WP_REST_Request $r ): bool {
-		return self::can_edit( (int) $r['post_id'] );
+		$post_id = (int) $r['post_id'];
+		return 0 === $post_id ? Design::can_manage() : self::can_edit( $post_id );
 	}
 
 	public static function can_restore( WP_REST_Request $r ): bool {
 		$snap = Snapshots::get( (int) $r['id'] );
-		return $snap && self::can_edit( $snap['post_id'] );
+		if ( ! $snap ) {
+			return false;
+		}
+		return 'design' === $snap['kind'] ? Design::can_manage() : self::can_edit( $snap['post_id'] );
 	}
 
 	/** Read the source, and be allowed to create that type (publishing needs publish rights). */
@@ -408,6 +414,10 @@ final class Rest {
 	public static function restore_snapshot( WP_REST_Request $r ) {
 		$snap = Snapshots::get( (int) $r['id'] );
 		$id   = $snap['post_id'];
+		if ( 'design' === $snap['kind'] ) {
+			$res = Design::restore( $snap['meta'] );
+			return is_wp_error( $res ) ? $res : array( 'kind' => 'design' ) + $res;
+		}
 		if ( 'meta' === $snap['kind'] ) {
 			$provider = Seo::provider();
 			if ( $provider && ! Seo::can_edit_advanced( $provider['id'] ) ) {
@@ -543,5 +553,15 @@ final class Rest {
 		}
 		$res = Seo::set( (int) $r['id'], $fields, (string) self::param( $r, 'reason', 'seo update' ) );
 		return is_wp_error( $res ) ? $res : array( 'id' => (int) $r['id'] ) + $res;
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function design_set( WP_REST_Request $r ) {
+		$colors    = $r['colors'];
+		$variables = $r['variables'];
+		if ( ( null !== $colors && ! is_array( $colors ) ) || ( null !== $variables && ! is_array( $variables ) ) || ( null === $colors && null === $variables ) ) {
+			return new WP_Error( 'mdw_dmcp_bad_design', 'Send colors and/or variables as objects.', array( 'status' => 400 ) );
+		}
+		return Design::write( $colors, $variables, (string) self::param( $r, 'reason', 'design update' ) );
 	}
 }

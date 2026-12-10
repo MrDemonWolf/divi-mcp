@@ -182,7 +182,7 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
     description: 'List a page\'s automatic snapshots (kind "content" for page edits, "meta" for SEO changes), or restore one. Content restores need the page\'s current checksum; SEO restores do not. A restore is itself snapshotted, so it can be undone.',
     inputSchema: {
       ...siteArg,
-      id: z.number().int().describe('Page id'),
+      id: z.number().int().describe('Page id, or 0 for site-wide design snapshots'),
       restore: z.number().int().optional().describe('Snapshot id to restore'),
       checksum: z.string().optional().describe('Current page checksum, required with restore'),
     },
@@ -191,7 +191,7 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
       const snap = (await c.listSnapshots(a.id)).find((s) => s.id === a.restore);
       if (!snap) throw new Error(`Snapshot ${a.restore} does not belong to post ${a.id}`);
       // SEO (meta) snapshots restore fields only; content snapshots need the page checksum.
-      if (snap.kind !== 'meta' && !a.checksum) throw new Error('restore needs the page\'s current checksum (from divi_page_get)');
+      if (snap.kind === 'content' && !a.checksum) throw new Error('restore needs the page\'s current checksum (from divi_page_get)');
       return json(await c.restoreSnapshot(a.restore, a.checksum));
     },
   });
