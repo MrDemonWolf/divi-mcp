@@ -1,0 +1,42 @@
+{
+	"name": "mrdemonwolf/mcp-bridge-for-divi",
+	"description": "Safe REST bridge for the divi-mcp server.",
+	"type": "wordpress-plugin",
+	"license": "GPL-3.0-or-later",
+	"authors": [
+		{
+			"name": "MrDemonWolf, Inc.",
+			"homepage": "https://www.mrdemonwolf.com"
+		}
+	],
+	"require": {
+		"php": ">=8.0"
+	},
+	"require-dev": {
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"phpstan/phpstan": "^2.1",
+		"squizlabs/php_codesniffer": "^3.13",
+		"szepeviktor/phpstan-wordpress": "^2.0",
+		"wp-coding-standards/wpcs": "^3.2"
+	},
+	"scripts": {
+		"lint": "phpcs --standard=phpcs.xml.dist",
+		"lint:fix": "phpcbf --standard=phpcs.xml.dist",
+		"analyse": "phpstan analyse --configuration=phpstan.neon.dist --no-progress --memory-limit=1G",
+		"check": [
+			"@lint",
+			"@analyse"
+		]
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true,
+			"phpstan/extension-installer": true
+		},
+		"platform": {
+			"php": "8.0.30"
+		},
+		"sort-packages": true
+	}
+}

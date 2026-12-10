@@ -66,11 +66,11 @@ final class Rest {
 	}
 
 	public static function can_list( WP_REST_Request $r ): bool {
-		return self::type_cap( (string) ( $r['type'] ?: 'page' ), 'edit_posts' );
+		return self::type_cap( (string) self::param( $r, 'type', 'page' ), 'edit_posts' );
 	}
 
 	public static function can_create( WP_REST_Request $r ): bool {
-		$type = (string) ( $r['type'] ?: 'page' );
+		$type = (string) self::param( $r, 'type', 'page' );
 		if ( ! self::type_cap( $type, 'create_posts' ) ) {
 			return false;
 		}
@@ -107,9 +107,21 @@ final class Rest {
 
 	// ---------- helpers ----------
 
+	/**
+	 * A request parameter, or the default when it is missing or empty.
+	 *
+	 * @param mixed $fallback Value used when the parameter is missing or empty.
+	 * @return mixed
+	 */
+	private static function param( WP_REST_Request $r, string $key, $fallback ) {
+		$value = $r->get_param( $key );
+		return ( null === $value || '' === $value || 0 === $value || '0' === $value ) ? $fallback : $value;
+	}
+
 	/** Raw stored bytes, bypassing object cache and content filters. */
 	private static function raw_content( int $id ): string {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- exact stored bytes are the point; caches and filters would hide changes.
 		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT post_content FROM {$wpdb->posts} WHERE ID = %d", $id ) );
 	}
 
@@ -133,6 +145,7 @@ final class Rest {
 	private static function lock( int $id ): bool {
 		global $wpdb;
 		if ( ! self::is_sqlite() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- MySQL named lock; no WordPress API exists.
 			return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
 		}
 		// add_option() inserts against the unique option_name, so only one
@@ -159,9 +172,14 @@ final class Rest {
 			delete_option( "mdw_dmcp_lock_{$id}" );
 			return;
 		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- releases the named lock above.
 		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
 	}
 
+	/**
+	 * @param mixed $content Raw request value.
+	 * @return true|WP_Error
+	 */
 	private static function validate_content( $content ) {
 		if ( ! is_string( $content ) ) {
 			return new WP_Error( 'mdw_dmcp_bad_content', 'content must be a string', array( 'status' => 400 ) );
@@ -176,8 +194,17 @@ final class Rest {
 	 * Store content, then confirm the stored bytes are exactly what was sent.
 	 * On mismatch, put the previous bytes back and report.
 	 */
+	/** @return true|WP_Error */
 	private static function store( int $id, string $content, string $previous ) {
-		$result = wp_update_post( wp_slash( array( 'ID' => $id, 'post_content' => $content ) ), true );
+		$result = wp_update_post(
+			wp_slash(
+				array(
+					'ID'           => $id,
+					'post_content' => $content,
+				)
+			),
+			true
+		);
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -185,13 +212,18 @@ final class Rest {
 		$stored = self::raw_content( $id );
 		if ( $stored !== $content ) {
 			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- restores the exact previous bytes; wp_update_post would re-run the filter that changed them.
 			$wpdb->update( $wpdb->posts, array( 'post_content' => $previous ), array( 'ID' => $id ) );
 			clean_post_cache( $id );
 			$hint = current_user_can( 'unfiltered_html' ) ? 'A content filter changed the markup.' : 'This user lacks unfiltered_html, so WordPress stripped part of the markup.';
 			return new WP_Error(
 				'mdw_dmcp_readback_mismatch',
 				"The saved content did not match what was sent, so the write was reverted. $hint",
-				array( 'status' => 422, 'sent_bytes' => strlen( $content ), 'stored_bytes' => strlen( $stored ) )
+				array(
+					'status'       => 422,
+					'sent_bytes'   => strlen( $content ),
+					'stored_bytes' => strlen( $stored ),
+				)
 			);
 		}
 		return true;
@@ -209,6 +241,7 @@ final class Rest {
 	}
 
 	/** Shared guarded-write path for writes and restores. */
+	/** @return array<string,mixed>|WP_Error */
 	private static function guarded_write( int $id, string $content, string $expected, string $reason, ?callable $after = null ) {
 		if ( ! self::lock( $id ) ) {
 			return new WP_Error( 'mdw_dmcp_locked', 'Another write to this post is in progress', array( 'status' => 409 ) );
@@ -217,7 +250,14 @@ final class Rest {
 			$current = self::raw_content( $id );
 			$actual  = Snapshots::checksum( $current );
 			if ( ! hash_equals( $actual, $expected ) ) {
-				return new WP_Error( 'mdw_dmcp_conflict', 'The post changed since it was read. Re-read and retry.', array( 'status' => 409, 'checksum' => $actual ) );
+				return new WP_Error(
+					'mdw_dmcp_conflict',
+					'The post changed since it was read. Re-read and retry.',
+					array(
+						'status'   => 409,
+						'checksum' => $actual,
+					)
+				);
 			}
 			$snapshot_id = Snapshots::create( $id, $current, $reason );
 			if ( is_wp_error( $snapshot_id ) ) {
@@ -258,13 +298,13 @@ final class Rest {
 	}
 
 	public static function list_posts( WP_REST_Request $r ): array {
-		$status = (string) ( $r['status'] ?: 'any' );
+		$status = (string) self::param( $r, 'status', 'any' );
 		$q      = new \WP_Query(
 			array(
-				'post_type'      => (string) ( $r['type'] ?: 'page' ),
+				'post_type'      => (string) self::param( $r, 'type', 'page' ),
 				'post_status'    => 'any' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status,
 				's'              => (string) $r['search'],
-				'posts_per_page' => min( 100, max( 1, (int) ( $r['per_page'] ?: 50 ) ) ),
+				'posts_per_page' => min( 100, max( 1, (int) self::param( $r, 'per_page', 50 ) ) ),
 				'paged'          => max( 1, (int) $r['page'] ),
 				'orderby'        => 'modified',
 				'order'          => 'DESC',
@@ -287,16 +327,18 @@ final class Rest {
 		);
 	}
 
+	/** @return array<string,mixed>|WP_Error */
 	public static function write_post( WP_REST_Request $r ) {
 		$content = $r['content'];
 		$valid   = self::validate_content( $content );
 		if ( is_wp_error( $valid ) ) {
 			return $valid;
 		}
-		$reason = (string) ( $r['reason'] ?: 'write' );
+		$reason = (string) self::param( $r, 'reason', 'write' );
 		return self::guarded_write( (int) $r['id'], $content, (string) $r['expected_checksum'], $reason );
 	}
 
+	/** @return array<string,mixed>|WP_Error */
 	public static function create_post( WP_REST_Request $r ) {
 		$content = $r['content'];
 		$valid   = self::validate_content( $content );
@@ -307,12 +349,12 @@ final class Rest {
 		$id     = wp_insert_post(
 			wp_slash(
 				array(
-					'post_type'    => (string) ( $r['type'] ?: 'page' ),
-					'post_title'   => sanitize_text_field( (string) $r['title'] ),
-					'post_status'  => $status,
-					'post_content' => '',
+					'post_type'     => (string) self::param( $r, 'type', 'page' ),
+					'post_title'    => sanitize_text_field( (string) $r['title'] ),
+					'post_status'   => $status,
+					'post_content'  => '',
 					// "blank" would hide the Theme Builder header and footer.
-					'page_template' => 'page' === ( $r['type'] ?: 'page' ) ? 'default' : '',
+					'page_template' => 'page' === self::param( $r, 'type', 'page' ) ? 'default' : '',
 				)
 			),
 			true
@@ -333,6 +375,7 @@ final class Rest {
 		return Snapshots::list_for( (int) $r['post_id'] );
 	}
 
+	/** @return array<string,mixed>|WP_Error */
 	public static function restore_snapshot( WP_REST_Request $r ) {
 		$snap = Snapshots::get( (int) $r['id'] );
 		$id   = $snap['post_id'];
@@ -343,10 +386,15 @@ final class Rest {
 				return $undo;
 			}
 			foreach ( $snap['meta'] as $key => $value ) {
-				null === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, wp_slash( $value ) );
+				null === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, is_string( $value ) ? wp_slash( $value ) : $value );
 			}
 			clean_post_cache( $id );
-			return array( 'id' => $id, 'kind' => 'meta', 'restored' => array_keys( $snap['meta'] ), 'snapshot_id' => $undo ) + Seo::get( $id );
+			return array(
+				'id'          => $id,
+				'kind'        => 'meta',
+				'restored'    => array_keys( $snap['meta'] ),
+				'snapshot_id' => $undo,
+			) + Seo::get( $id );
 		}
 		return self::guarded_write(
 			$id,
@@ -369,7 +417,10 @@ final class Rest {
 
 	public static function flush( WP_REST_Request $r ): array {
 		$target = $r['post_id'] ? (int) $r['post_id'] : 'all';
-		return array( 'flushed' => is_int( $target ) ? "post $target" : 'site', 'via' => Divi::flush( $target ) );
+		return array(
+			'flushed' => is_int( $target ) ? "post $target" : 'site',
+			'via'     => Divi::flush( $target ),
+		);
 	}
 
 	public static function render( WP_REST_Request $r ): array {
@@ -386,6 +437,7 @@ final class Rest {
 	 * template, featured image, terms and Divi meta. Never copies SEO or other
 	 * plugin meta, so the copy does not compete with the original in search.
 	 */
+	/** @return array<string,mixed>|WP_Error */
 	public static function duplicate( WP_REST_Request $r ) {
 		$source  = get_post( (int) $r['id'] );
 		$content = self::raw_content( $source->ID );
@@ -436,6 +488,7 @@ final class Rest {
 		);
 	}
 
+	/** @return array<string,mixed>|WP_Error */
 	public static function tb_save( WP_REST_Request $r ) {
 		$args = $r->get_json_params();
 		return ThemeBuilder::save_template( is_array( $args ) ? $args : array() );
@@ -449,12 +502,13 @@ final class Rest {
 		return array( 'id' => (int) $r['id'] ) + Seo::get( (int) $r['id'] );
 	}
 
+	/** @return array<string,mixed>|WP_Error */
 	public static function seo_set( WP_REST_Request $r ) {
 		$fields = $r['fields'];
 		if ( ! is_array( $fields ) || ! $fields ) {
 			return new WP_Error( 'mdw_dmcp_bad_seo_field', 'fields must be an object with at least one of: ' . implode( ', ', Seo::FIELDS ), array( 'status' => 400 ) );
 		}
-		$res = Seo::set( (int) $r['id'], $fields, (string) ( $r['reason'] ?: 'seo update' ) );
+		$res = Seo::set( (int) $r['id'], $fields, (string) self::param( $r, 'reason', 'seo update' ) );
 		return is_wp_error( $res ) ? $res : array( 'id' => (int) $r['id'] ) + $res;
 	}
 }

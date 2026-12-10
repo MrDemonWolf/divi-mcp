@@ -54,7 +54,7 @@ final class Schema {
 		return array(
 			'divi'       => Divi::version(),
 			'modules'    => $modules,
-			'registered' => array_values( $registered ),
+			'registered' => $registered,
 		);
 	}
 }

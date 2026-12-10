@@ -44,6 +44,7 @@ final class Divi {
 	 * Clear Divi's generated CSS through its own API (keeps Visual Builder files),
 	 * which also clears known page-cache plugins via et_core_clear_wp_cache().
 	 */
+	/** @param int|string $post_id A post ID, or 'all'. */
 	public static function flush( $post_id = 'all' ): string {
 		// Divi caches which modules, fonts and features a page uses; after a
 		// programmatic edit a stale list leaves sliders and animations inert.
@@ -74,7 +75,8 @@ final class Divi {
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		setup_postdata( $post );
 		$renderer = '\ET\Builder\VisualBuilder\PluginCompat\Seo\SeoRenderedContent';
-		$html     = class_exists( $renderer ) ? $renderer::render( $post->post_content, $post_id ) : apply_filters( 'the_content', $post->post_content );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter, used only when Divi's renderer is missing.
+		$html            = class_exists( $renderer ) ? $renderer::render( $post->post_content, $post_id ) : apply_filters( 'the_content', $post->post_content );
 		$GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		wp_reset_postdata();
 		return (string) $html;

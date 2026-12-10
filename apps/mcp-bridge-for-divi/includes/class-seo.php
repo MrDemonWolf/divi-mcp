@@ -72,7 +72,11 @@ final class Seo {
 	public static function provider(): ?array {
 		foreach ( self::providers() as $id => $p ) {
 			if ( $p['on'] ) {
-				return array( 'id' => $id, 'label' => $p['label'], 'keys' => $p['keys'] );
+				return array(
+					'id'    => $id,
+					'label' => $p['label'],
+					'keys'  => $p['keys'],
+				);
 			}
 		}
 		return null;
@@ -86,7 +90,10 @@ final class Seo {
 	public static function get( int $post_id ): array {
 		$p = self::provider();
 		if ( ! $p ) {
-			return array( 'provider' => null, 'fields' => (object) array() );
+			return array(
+				'provider' => null,
+				'fields'   => (object) array(),
+			);
 		}
 		$fields = array();
 		foreach ( $p['keys'] as $field => $key ) {
@@ -148,6 +155,7 @@ final class Seo {
 		return self::get( $post_id ) + array( 'snapshot_id' => $snapshot_id );
 	}
 
+	/** @param mixed $raw Stored meta value. */
 	private static function read_noindex( string $provider, $raw ): bool {
 		switch ( $provider ) {
 			case 'rank-math':

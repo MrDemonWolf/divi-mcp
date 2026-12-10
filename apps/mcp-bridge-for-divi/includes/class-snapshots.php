@@ -88,6 +88,11 @@ final class Snapshots {
 		return $id;
 	}
 
+	private static function kind_of( int $snapshot_id ): string {
+		$kind = (string) get_post_meta( $snapshot_id, '_mdw_dmcp_kind', true );
+		return '' === $kind ? 'content' : $kind;
+	}
+
 	public static function list_for( int $post_id ): array {
 		$posts = get_posts(
 			array(
@@ -106,7 +111,7 @@ final class Snapshots {
 					'id'       => $p->ID,
 					'post_id'  => $p->post_parent,
 					'date'     => mysql_to_rfc3339( $p->post_date_gmt ),
-					'kind'     => (string) ( get_post_meta( $p->ID, '_mdw_dmcp_kind', true ) ?: 'content' ),
+					'kind'     => self::kind_of( $p->ID ),
 					'reason'   => $p->post_title,
 					'user'     => $author ? $author->user_login : '',
 					'checksum' => (string) get_post_meta( $p->ID, '_mdw_dmcp_checksum', true ),
@@ -117,7 +122,7 @@ final class Snapshots {
 		);
 	}
 
-	/** @return array{post_id:int,content:string,meta:array}|null */
+	/** @return array{post_id:int,kind:string,content:string,meta:array<string,mixed>}|null */
 	public static function get( int $snapshot_id ): ?array {
 		$p = get_post( $snapshot_id );
 		if ( ! $p || self::POST_TYPE !== $p->post_type ) {
@@ -126,7 +131,7 @@ final class Snapshots {
 		$meta = json_decode( (string) get_post_meta( $snapshot_id, '_mdw_dmcp_meta', true ), true );
 		return array(
 			'post_id' => (int) $p->post_parent,
-			'kind'    => (string) ( get_post_meta( $snapshot_id, '_mdw_dmcp_kind', true ) ?: 'content' ),
+			'kind'    => self::kind_of( $snapshot_id ),
 			'content' => (string) get_post_meta( $snapshot_id, '_mdw_dmcp_content', true ),
 			'meta'    => is_array( $meta ) ? $meta : array(),
 		);
@@ -143,8 +148,10 @@ final class Snapshots {
 		$max_age  = (int) apply_filters( 'mdw_dmcp_snapshot_max_age_days', 30 );
 		$cutoff   = gmdate( 'Y-m-d H:i:s', time() - $max_age * DAY_IN_SECONDS );
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- daily cron over a private post type; IDs only.
 		$parents = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_parent FROM {$wpdb->posts} WHERE post_type = %s", self::POST_TYPE ) );
 		foreach ( $parents as $parent ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- see above.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare( "SELECT ID, post_date_gmt FROM {$wpdb->posts} WHERE post_type = %s AND post_parent = %d ORDER BY ID DESC", self::POST_TYPE, $parent )
 			);

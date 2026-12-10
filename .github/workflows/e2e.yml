@@ -1,0 +1,61 @@
+name: E2E
+
+# Live end-to-end suite on wp-env (WordPress + Divi + Rank Math).
+# Divi is licensed software and is not in this repository. Set the repository
+# secret DIVI_ZIP_URL to a private, expiring download link for the Divi zip
+# (e.g. a presigned storage URL). Without it the job reports a skip.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Live e2e (wp-env, Divi, Rank Math)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DIVI_ZIP_URL: ${{ secrets.DIVI_ZIP_URL }}
+    steps:
+      - name: Skip when Divi is not available
+        if: env.DIVI_ZIP_URL == ''
+        run: echo "::notice title=E2E skipped::Set the DIVI_ZIP_URL secret to run the live Divi suite."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.DIVI_ZIP_URL != ''
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.DIVI_ZIP_URL != ''
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: env.DIVI_ZIP_URL != ''
+        with:
+          node-version: '24.22.2'
+      - name: Fetch Divi (never logged or uploaded)
+        if: env.DIVI_ZIP_URL != ''
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/Divi.zip" "$DIVI_ZIP_URL"
+          echo "DIVI_ZIP=$RUNNER_TEMP/Divi.zip" >> "$GITHUB_ENV"
+      - name: Install and build
+        if: env.DIVI_ZIP_URL != ''
+        run: bun install --frozen-lockfile && bun run build
+      - name: Start WordPress + Divi + Rank Math
+        if: env.DIVI_ZIP_URL != ''
+        run: scripts/dev-wp.sh up
+      - name: Run the live suite
+        if: env.DIVI_ZIP_URL != ''
+        run: bun run e2e
+      - name: WordPress debug log on failure
+        if: failure() && env.DIVI_ZIP_URL != ''
+        run: npx -y @wordpress/env@12.2.0 run cli cat wp-content/debug.log | tail -200 || true

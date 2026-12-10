@@ -38,7 +38,7 @@ const REST_NS = 'mdw-divi-mcp/v1';
 
 require_once __DIR__ . '/includes/class-divi.php';
 require_once __DIR__ . '/includes/class-snapshots.php';
-require_once __DIR__ . '/includes/class-theme-builder.php';
+require_once __DIR__ . '/includes/class-themebuilder.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-seo.php';
 require_once __DIR__ . '/includes/class-rest.php';

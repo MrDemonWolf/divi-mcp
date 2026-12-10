@@ -26,10 +26,12 @@ bun run e2e            # live end-to-end test against the local site
 bun run bundle         # rebuild plugin/server/index.mjs after any apps/mcp change
 bun run bundle:check   # fails if the committed bundle is stale
 claude plugin validate plugin
-php -l apps/mcp-bridge-for-divi/includes/*.php
+(cd apps/mcp-bridge-for-divi && composer install && composer check)   # PHPCS (WordPress-Extra + security) + PHPStan
+scripts/build-plugin-zip.sh   # installable zip, runtime files only
+node scripts/check-versions.mjs   # every version string agrees
 ```
 
-Run `bun run check`, `php -l`, `bun run e2e` and `bun run bundle:check` before calling a change done.
+Run `bun run check`, `composer check` (plugin), `bun run e2e` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
 A version bump touches `apps/mcp/package.json`, `src/index.ts` VERSION, both plugin manifests, `gemini-extension.json`, and the two agent-den marketplace entries.
 Unit tests don't prove Divi behaviour; only the e2e run does.
 

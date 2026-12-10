@@ -1,0 +1,22 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+parameters:
+    level: 6
+    paths:
+        - mcp-bridge-for-divi.php
+        - uninstall.php
+        - includes
+    bootstrapFiles:
+        - stubs/divi.php
+    tmpDir: .phpstan
+    treatPhpDocTypesAsCertain: false
+    dynamicConstantNames:
+        - DB_ENGINE
+    ignoreErrors:
+        # WordPress arrays are loosely shaped; value-type docs would add noise, not safety.
+        - identifier: missingType.iterableValue
+        # The Divi stub declares these classes, so PHPStan assumes they always exist; at runtime they may not.
+        - identifier: function.alreadyNarrowedType
+          paths:
+              - includes/class-schema.php
+              - includes/class-divi.php
