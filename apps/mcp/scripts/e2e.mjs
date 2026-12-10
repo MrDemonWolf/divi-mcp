@@ -305,7 +305,8 @@ if (!process.env.E2E_NO_WPCLI) {
   };
   const edPass = userWithPass('e2e_editor', 'editor');
   const coPass = userWithPass('e2e_contrib', 'contributor');
-  const tbHeader = (await call('divi_theme_builder', { action: 'list' })).json.templates.find((t) => t.default)?.header?.id;
+  // The header layout this run created: still a Theme Builder layout after the site's own header is put back.
+  const tbHeader = headerId;
   ok(tbHeader && (await rest('e2e_editor', edPass, 'GET', `/posts/${tbHeader}`)) === 403, 'an Editor cannot read or edit the site-wide header layout');
   ok((await rest('e2e_editor', edPass, 'GET', `/posts/${id}`)) === 200, 'an Editor can still edit ordinary pages');
   ok((await rest('e2e_contrib', coPass, 'GET', '/posts&status=bogus&type=post')) === 400, 'an unknown status filter is refused (no listing of others\' drafts)');
