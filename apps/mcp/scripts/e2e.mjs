@@ -172,6 +172,30 @@ if (!process.env.E2E_NO_WPCLI) {
   const projects = await call('divi_page_list', { type: 'project' });
   ok(projects.json?.items?.some((p) => p.id === project.json?.id), 'projects are listed');
 
+  // --- Roles: the security fixes hold for real lower-privileged users ---
+  const site = JSON.parse(readFileSync(process.env.DIVI_MCP_CONFIG, 'utf8')).sites[JSON.parse(readFileSync(process.env.DIVI_MCP_CONFIG, 'utf8')).default ?? 'local'].url;
+  const userWithPass = (login, role) => {
+    wp('user', 'delete', login, '--yes', '--reassign=1');
+    wp('user', 'create', login, `${login}@example.test`, `--role=${role}`);
+    return wp('user', 'application-password', 'create', login, 'e2e', '--porcelain');
+  };
+  const rest = async (login, pass, method, route, body) => {
+    const res = await fetch(`${site}/?rest_route=/mdw-divi-mcp/v1${route}`, { method, headers: { Authorization: 'Basic ' + Buffer.from(`${login}:${pass}`).toString('base64'), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, redirect: 'error' });
+    return res.status;
+  };
+  const edPass = userWithPass('e2e_editor', 'editor');
+  const coPass = userWithPass('e2e_contrib', 'contributor');
+  const tbHeader = (await call('divi_theme_builder', { action: 'list' })).json.templates.find((t) => t.default)?.header?.id;
+  ok(tbHeader && (await rest('e2e_editor', edPass, 'GET', `/posts/${tbHeader}`)) === 403, 'an Editor cannot read or edit the site-wide header layout');
+  ok((await rest('e2e_editor', edPass, 'GET', `/posts/${id}`)) === 200, 'an Editor can still edit ordinary pages');
+  ok((await rest('e2e_contrib', coPass, 'GET', '/posts&status=bogus&type=post')) === 400, 'an unknown status filter is refused (no listing of others\' drafts)');
+  ok((await rest('e2e_contrib', coPass, 'POST', '/posts', { title: 'x', type: 'post', status: 'private', content: '' })) === 403, 'a Contributor cannot create private posts');
+  const seoProvider = (await call('divi_seo', { action: 'get', id })).json?.[0]?.provider;
+  if (seoProvider) ok((await rest('e2e_editor', edPass, 'PUT', `/posts/${id}/seo`, { fields: { noindex: true } })) === 200, 'an Editor (edit_others_posts) may set noindex');
+  wp('user', 'delete', 'e2e_editor', '--yes', '--reassign=1');
+  wp('user', 'delete', 'e2e_contrib', '--yes', '--reassign=1');
+  if (seoProvider) await call('divi_seo', { action: 'set', id, fields: { noindex: false } });
+
   wp('eval', 'define("WP_UNINSTALL_PLUGIN", true); include WP_PLUGIN_DIR . "/mcp-bridge-for-divi/uninstall.php";');
   const left = [
     wp('post', 'list', '--post_type=mdw_dmcp_snapshot', '--post_status=any', '--format=count'),

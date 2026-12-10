@@ -60,9 +60,32 @@ final class Rest {
 		return array_values( array_filter( (array) apply_filters( 'mdw_dmcp_post_types', $types ), 'post_type_exists' ) );
 	}
 
+	/**
+	 * Divi registers its Theme Builder layouts with plain "post" capabilities,
+	 * so an Editor could otherwise rewrite the site-wide header or footer.
+	 * Require the same rights the Theme Builder itself needs.
+	 */
+	private static function type_allowed( string $type ): bool {
+		if ( ! in_array( $type, self::allowed_types(), true ) ) {
+			return false;
+		}
+		return ! in_array( $type, ThemeBuilder::LAYOUT_TYPES, true ) || ThemeBuilder::can_manage();
+	}
+
 	private static function type_cap( string $type, string $cap ): bool {
 		$obj = get_post_type_object( $type );
-		return $obj && in_array( $type, self::allowed_types(), true ) && current_user_can( $obj->cap->$cap );
+		return $obj && self::type_allowed( $type ) && current_user_can( $obj->cap->$cap );
+	}
+
+	/** Statuses that need publish rights (core REST treats private like publish). */
+	/** @param mixed $status Requested status. */
+	private static function needs_publish( $status ): bool {
+		return in_array( $status, array( 'publish', 'private', 'future' ), true );
+	}
+
+	private static function can_edit( int $post_id ): bool {
+		$post = get_post( $post_id );
+		return $post && self::type_allowed( $post->post_type ) && current_user_can( 'edit_post', $post->ID );
 	}
 
 	public static function can_list( WP_REST_Request $r ): bool {
@@ -74,22 +97,20 @@ final class Rest {
 		if ( ! self::type_cap( $type, 'create_posts' ) ) {
 			return false;
 		}
-		return 'publish' !== $r['status'] || self::type_cap( $type, 'publish_posts' );
+		return ! self::needs_publish( $r['status'] ) || self::type_cap( $type, 'publish_posts' );
 	}
 
 	public static function can_edit_post( WP_REST_Request $r ): bool {
-		$post = get_post( (int) $r['id'] );
-		return $post && in_array( $post->post_type, self::allowed_types(), true ) && current_user_can( 'edit_post', $post->ID );
+		return self::can_edit( (int) $r['id'] );
 	}
 
 	public static function can_edit_snapshot_parent( WP_REST_Request $r ): bool {
-		$post = get_post( (int) $r['post_id'] );
-		return $post && current_user_can( 'edit_post', $post->ID );
+		return self::can_edit( (int) $r['post_id'] );
 	}
 
 	public static function can_restore( WP_REST_Request $r ): bool {
 		$snap = Snapshots::get( (int) $r['id'] );
-		return $snap && current_user_can( 'edit_post', $snap['post_id'] );
+		return $snap && self::can_edit( $snap['post_id'] );
 	}
 
 	/** Read the source, and be allowed to create that type (publishing needs publish rights). */
@@ -98,11 +119,11 @@ final class Rest {
 		if ( ! $post || ! self::can_edit_post( $r ) || ! self::type_cap( $post->post_type, 'create_posts' ) ) {
 			return false;
 		}
-		return 'publish' !== $r['status'] || self::type_cap( $post->post_type, 'publish_posts' );
+		return ! self::needs_publish( $r['status'] ) || self::type_cap( $post->post_type, 'publish_posts' );
 	}
 
 	public static function can_flush( WP_REST_Request $r ): bool {
-		return $r['post_id'] ? current_user_can( 'edit_post', (int) $r['post_id'] ) : current_user_can( 'manage_options' );
+		return $r['post_id'] ? self::can_edit( (int) $r['post_id'] ) : current_user_can( 'manage_options' );
 	}
 
 	// ---------- helpers ----------
@@ -259,6 +280,9 @@ final class Rest {
 					)
 				);
 			}
+			if ( $current === $content ) {
+				return self::write_result( $id, null ); // Nothing to change: no snapshot, no revision.
+			}
 			$snapshot_id = Snapshots::create( $id, $current, $reason );
 			if ( is_wp_error( $snapshot_id ) ) {
 				return $snapshot_id;
@@ -297,9 +321,14 @@ final class Rest {
 		);
 	}
 
-	public static function list_posts( WP_REST_Request $r ): array {
+	/** @return array<string,mixed>|WP_Error */
+	public static function list_posts( WP_REST_Request $r ) {
 		$status = (string) self::param( $r, 'status', 'any' );
-		$q      = new \WP_Query(
+		// An unknown status makes WP_Query drop its "own posts only" rule, so allow only real ones.
+		if ( 'any' !== $status && ! in_array( $status, array( 'publish', 'draft', 'private', 'pending', 'future' ), true ) ) {
+			return new WP_Error( 'mdw_dmcp_bad_status', 'status must be one of: any, publish, draft, private, pending, future', array( 'status' => 400 ) );
+		}
+		$q = new \WP_Query(
 			array(
 				'post_type'      => (string) self::param( $r, 'type', 'page' ),
 				'post_status'    => 'any' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status,
@@ -380,6 +409,10 @@ final class Rest {
 		$snap = Snapshots::get( (int) $r['id'] );
 		$id   = $snap['post_id'];
 		if ( 'meta' === $snap['kind'] ) {
+			$provider = Seo::provider();
+			if ( $provider && ! Seo::can_edit_advanced( $provider['id'] ) ) {
+				return new WP_Error( 'mdw_dmcp_seo_forbidden', 'Restoring SEO fields (which include canonical and noindex) needs the SEO plugin\'s advanced-settings permission.', array( 'status' => 403 ) );
+			}
 			// A meta snapshot (SEO fields): snapshot the current values, then put the old ones back.
 			$undo = Snapshots::create_meta( $id, array_keys( $snap['meta'] ), 'before restore of snapshot ' . (int) $r['id'] );
 			if ( is_wp_error( $undo ) ) {

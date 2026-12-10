@@ -17,6 +17,8 @@ defined( 'ABSPATH' ) || exit;
 
 final class ThemeBuilder {
 
+	public const LAYOUT_TYPES = array( 'et_header_layout', 'et_body_layout', 'et_footer_layout' );
+
 	private const AREAS = array(
 		'header' => 'et_header_layout',
 		'body'   => 'et_body_layout',

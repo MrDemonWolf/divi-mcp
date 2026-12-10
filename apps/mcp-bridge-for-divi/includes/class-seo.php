@@ -135,6 +135,17 @@ final class Seo {
 				return new WP_Error( 'mdw_dmcp_seo_unsupported', "{$p['label']} has no {$field} field.", array( 'status' => 400 ) );
 			}
 		}
+		// canonical and noindex can pull a page out of search or point it elsewhere;
+		// SEO plugins reserve them for trusted roles, so do the same.
+		if ( ( isset( $fields['canonical'] ) || isset( $fields['noindex'] ) ) && ! self::can_edit_advanced( $p['id'] ) ) {
+			return new WP_Error( 'mdw_dmcp_seo_forbidden', 'Changing canonical or noindex needs the SEO plugin\'s advanced-settings permission (or the right to edit others\' posts).', array( 'status' => 403 ) );
+		}
+		if ( isset( $fields['canonical'] ) && '' !== (string) $fields['canonical'] ) {
+			$clean = esc_url_raw( (string) $fields['canonical'], array( 'http', 'https' ) );
+			if ( '' === $clean ) {
+				return new WP_Error( 'mdw_dmcp_bad_canonical', 'canonical must be an http(s) URL.', array( 'status' => 400 ) );
+			}
+		}
 
 		$snapshot_id = Snapshots::create_meta( $post_id, self::meta_keys(), 'seo: ' . $reason );
 		if ( is_wp_error( $snapshot_id ) ) {
@@ -147,12 +158,20 @@ final class Seo {
 				self::write_noindex( $p['id'], $post_id, $key, (bool) $value );
 				continue;
 			}
-			$value = 'canonical' === $field ? esc_url_raw( (string) $value ) : sanitize_text_field( (string) $value );
+			$value = 'canonical' === $field ? esc_url_raw( (string) $value, array( 'http', 'https' ) ) : sanitize_text_field( (string) $value );
 			'' === $value ? delete_post_meta( $post_id, $key ) : update_post_meta( $post_id, $key, $value );
 		}
 
 		self::after_write( $p['id'], $post_id );
 		return self::get( $post_id ) + array( 'snapshot_id' => $snapshot_id );
+	}
+
+	public static function can_edit_advanced( string $provider ): bool {
+		$caps = array(
+			'yoast'     => 'wpseo_edit_advanced_metadata',
+			'rank-math' => 'rank_math_onpage_advanced',
+		);
+		return current_user_can( 'edit_others_posts' ) || ( isset( $caps[ $provider ] ) && current_user_can( $caps[ $provider ] ) );
 	}
 
 	/** @param mixed $raw Stored meta value. */

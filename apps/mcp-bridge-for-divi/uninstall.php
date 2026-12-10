@@ -33,4 +33,17 @@ function mdw_dmcp_uninstall(): void {
 	}
 }
 
-mdw_dmcp_uninstall();
+if ( is_multisite() ) {
+	foreach ( get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	) as $mdw_dmcp_site_id ) {
+		switch_to_blog( (int) $mdw_dmcp_site_id );
+		mdw_dmcp_uninstall();
+		restore_current_blog();
+	}
+} else {
+	mdw_dmcp_uninstall();
+}

@@ -31,6 +31,8 @@ export interface Block {
 const TOKEN =
   /<!--\s+(\/)?wp:([a-z][a-z0-9_-]*\/)?([a-z][a-z0-9_-]*)\s+({(?:(?=([^}]+|}+(?=})|(?!}\s+\/?-->)[^])*)\5|[^]*?)}\s+)?(\/)?-->/g;
 
+const ANCHORED = new RegExp(`^${TOKEN.source}$`);
+
 export class BlockParseError extends Error {}
 
 export function parse(doc: string): Block[] {
@@ -52,19 +54,30 @@ export function parse(doc: string): Block[] {
     } else top.push(b);
   };
 
-  TOKEN.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = TOKEN.exec(doc))) {
+  // Match one comment at a time, bounded by its own "-->". Serialized block
+  // attributes never contain "--" (WordPress escapes it), so a block comment
+  // always ends at the first "-->". Running TOKEN over the whole document
+  // instead made each unclosed "<!-- wp:x {" rescan to the end: quadratic time.
+  let search = 0;
+  for (;;) {
+    const start = doc.indexOf('<!--', search);
+    if (start === -1) break;
+    const end = doc.indexOf('-->', start + 4);
+    if (end === -1) break;
+    const candidate = doc.slice(start, end + 3);
+    search = end + 3;
+    const m = ANCHORED.exec(candidate);
+    if (!m) continue; // an ordinary HTML comment: stays part of the text
     const [token, closer, ns, short, json, , isVoid] = m;
-    addText(doc.slice(offset, m.index));
-    offset = m.index + token.length;
+    addText(doc.slice(offset, start));
+    offset = start + token.length;
     const name = (ns ?? 'core/') + short;
 
     if (closer) {
       const open = stack.pop();
       if (!open || open.name !== name) {
         throw new BlockParseError(
-          `Unexpected closer <!-- /wp:${name} --> at offset ${m.index}` +
+          `Unexpected closer <!-- /wp:${name} --> at offset ${start}` +
             (open ? ` (open block is ${open.name})` : ' (nothing is open)'),
         );
       }
@@ -78,7 +91,7 @@ export function parse(doc: string): Block[] {
       try {
         attrs = JSON.parse(json) as Attrs;
       } catch (e) {
-        throw new BlockParseError(`Invalid attribute JSON on ${name} at offset ${m.index}: ${(e as Error).message}`);
+        throw new BlockParseError(`Invalid attribute JSON on ${name} at offset ${start}: ${(e as Error).message}`);
       }
     }
     const block: Block = { name, attrs, inner: [], innerContent: [], selfClosing: !!isVoid, rawOpen: token };

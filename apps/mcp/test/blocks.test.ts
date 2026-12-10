@@ -44,6 +44,20 @@ describe('parse/serialize', () => {
     expect(() => parse('<!-- wp:divi/row --><!-- /wp:divi/column -->')).toThrow(BlockParseError);
   });
 
+  test('plain HTML comments stay text and round-trip', () => {
+    const doc = `<!-- just a note -->${PAGE}<!-- wp:not-a-block`;
+    expect(serialize(parse(doc))).toBe(doc);
+  });
+
+  test('adversarial unclosed openers parse in linear time', () => {
+    const doc = '<!-- wp:x {'.repeat(64_000) + ' -->'; // ~700 KB, one huge comment at the end
+    const t = performance.now();
+    try { parse(doc); } catch {}
+    const many = '<!-- wp:x { -->'.repeat(64_000); // 64k separate bad comments
+    try { parse(many); } catch {}
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+
   test('ensurePlaceholder wraps once', () => {
     const inner = text('A', 'a');
     const wrapped = ensurePlaceholder(inner);
@@ -102,5 +116,17 @@ describe('tree', () => {
 
   test('mergePatch', () => {
     expect(mergePatch({ a: { b: 1, c: 2 }, d: [1] }, { a: { c: null, e: 3 }, d: [2] })).toEqual({ a: { b: 1, e: 3 }, d: [2] });
+  });
+});
+
+import { stripScripts } from '../src/tools/pages';
+describe('stripScripts', () => {
+  test('removes script and style blocks, keeps text', () => {
+    expect(stripScripts('a<script>x</script>b<STYLE type="t">y</style>c').replace(/\s/g, '')).toBe('abc');
+  });
+  test('unclosed tags do not hang', () => {
+    const t = performance.now();
+    stripScripts('<script'.repeat(200_000));
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });

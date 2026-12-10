@@ -1,4 +1,5 @@
 /** REST client for the MCP Bridge for Divi plugin (namespace mdw-divi-mcp/v1). */
+import { lookup } from 'node:dns/promises';
 import type { SiteConfig } from './config.js';
 import type { Catalog } from './validate.js';
 
@@ -62,12 +63,32 @@ export interface Snapshot {
 export class WpClient {
   private readonly auth: string;
   private catalogPromise?: Promise<Catalog | null>;
+  private transportChecked?: Promise<void>;
 
   constructor(readonly site: SiteConfig) {
     this.auth = 'Basic ' + Buffer.from(`${site.user}:${site.appPassword.replace(/\s+/g, '')}`).toString('base64');
   }
 
+  /**
+   * Plain http is only acceptable when the host is this machine: a ".local"
+   * name can be another device on the LAN, which would see the password.
+   */
+  private checkTransport(): Promise<void> {
+    this.transportChecked ??= (async () => {
+      const u = new URL(this.site.url);
+      if (u.protocol === 'https:' || this.site.allowInsecure) return;
+      const host = u.hostname.replace(/^\[|\]$/g, '');
+      const addrs = await lookup(host, { all: true }).catch(() => []);
+      const loopback = addrs.length > 0 && addrs.every((a) => a.address === '::1' || a.address.startsWith('127.'));
+      if (!loopback) {
+        throw new WpError(`Refusing plain http to ${host}: it does not resolve only to this machine. Use https, or set allowInsecure for site "${this.site.name}" if you accept sending the password unencrypted.`, 0);
+      }
+    })();
+    return this.transportChecked;
+  }
+
   async request<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+    await this.checkTransport();
     // ?rest_route= works with and without pretty permalinks.
     // Keep the route's slashes literal: Divi only registers its modules (needed
     // to render) when the request URI contains "?rest_route=/", not "%2F".
@@ -81,6 +102,7 @@ export class WpClient {
       headers: { Authorization: this.auth, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(60_000),
+      redirect: 'error', // never replay the Authorization header to another location
     });
     const text = await res.text();
     let json: unknown;

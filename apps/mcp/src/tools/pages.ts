@@ -23,6 +23,26 @@ const opSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('move'), path: z.string(), parent: z.string(), index: z.number().int().min(0).optional() }),
 ]);
 
+/** Remove <script>/<style> blocks with indexOf scans (a lazy regex here is quadratic on unclosed tags). */
+export function stripScripts(html: string): string {
+  const lower = html.toLowerCase();
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const s = lower.indexOf('<script', pos);
+    const t = lower.indexOf('<style', pos);
+    const start = s === -1 ? t : t === -1 ? s : Math.min(s, t);
+    if (start === -1) break;
+    const tag = start === s ? '</script' : '</style';
+    const close = lower.indexOf(tag, start);
+    out += html.slice(pos, start) + ' ';
+    if (close === -1) return out; // unclosed: drop the rest, it is not visible text
+    const gt = lower.indexOf('>', close);
+    pos = gt === -1 ? html.length : gt + 1;
+  }
+  return out + html.slice(pos);
+}
+
 export function registerPageTools(server: McpServer, ctx: Ctx): void {
   tool(server, ctx, 'divi_page_list', {
     description: 'List pages, posts, Divi projects or Theme Builder layouts (header/body/footer). Returns id, title, status and whether Divi 5 built it.',
@@ -55,8 +75,7 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
       if (view === 'markup') return text(`${head}\n\n${post.content}`);
       if (view === 'rendered') {
         const r = await c.render(a.id);
-        const visible = r.html
-          .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        const visible = stripScripts(r.html)
           .replace(/<\/(p|h[1-6]|li|div|section|a)>/gi, '\n')
           .replace(/<[^>]+>/g, ' ')
           .replace(/&nbsp;/g, ' ')
