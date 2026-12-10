@@ -32,6 +32,10 @@ final class Rest {
 		self::route( "/snapshots/$id/restore", WP_REST_Server::CREATABLE, 'restore_snapshot', array( self::class, 'can_restore' ) );
 		self::route( '/design', WP_REST_Server::READABLE, 'design', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
+		self::route( "/posts/$id/render", WP_REST_Server::READABLE, 'render', array( self::class, 'can_edit_post' ) );
+		self::route( "/posts/$id/duplicate", WP_REST_Server::CREATABLE, 'duplicate', array( self::class, 'can_duplicate' ) );
+		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
+		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
 	}
 
 	private static function route( string $path, string $methods, string $cb, callable $perm ): void {
@@ -83,6 +87,15 @@ final class Rest {
 	public static function can_restore( WP_REST_Request $r ): bool {
 		$snap = Snapshots::get( (int) $r['id'] );
 		return $snap && current_user_can( 'edit_post', $snap['post_id'] );
+	}
+
+	/** Read the source, and be allowed to create that type (publishing needs publish rights). */
+	public static function can_duplicate( WP_REST_Request $r ): bool {
+		$post = get_post( (int) $r['id'] );
+		if ( ! $post || ! self::can_edit_post( $r ) || ! self::type_cap( $post->post_type, 'create_posts' ) ) {
+			return false;
+		}
+		return 'publish' !== $r['status'] || self::type_cap( $post->post_type, 'publish_posts' );
 	}
 
 	public static function can_flush( WP_REST_Request $r ): bool {
@@ -342,5 +355,74 @@ final class Rest {
 	public static function flush( WP_REST_Request $r ): array {
 		$target = $r['post_id'] ? (int) $r['post_id'] : 'all';
 		return array( 'flushed' => is_int( $target ) ? "post $target" : 'site', 'via' => Divi::flush( $target ) );
+	}
+
+	public static function render( WP_REST_Request $r ): array {
+		$html = Divi::render( (int) $r['id'] );
+		return array(
+			'id'    => (int) $r['id'],
+			'bytes' => strlen( $html ),
+			'html'  => $html,
+		);
+	}
+
+	/**
+	 * Byte-for-byte copy (no parse/serialize round trip), with the page
+	 * template, featured image, terms and Divi meta. Never copies SEO or other
+	 * plugin meta, so the copy does not compete with the original in search.
+	 */
+	public static function duplicate( WP_REST_Request $r ) {
+		$source  = get_post( (int) $r['id'] );
+		$content = self::raw_content( $source->ID );
+		$status  = in_array( $r['status'], array( 'draft', 'publish', 'private', 'pending' ), true ) ? $r['status'] : 'draft';
+		$title   = $r['title'] ? sanitize_text_field( (string) $r['title'] ) : $source->post_title . ' (copy)';
+		$id      = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'    => $source->post_type,
+					'post_title'   => $title,
+					'post_status'  => $status,
+					'post_parent'  => $source->post_parent,
+					'menu_order'   => $source->menu_order,
+					'post_excerpt' => $source->post_excerpt,
+					'post_content' => '',
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		$stored = self::store( $id, $content, '' );
+		if ( is_wp_error( $stored ) ) {
+			wp_delete_post( $id, true );
+			return $stored;
+		}
+		foreach ( array_merge( array( '_wp_page_template', '_thumbnail_id' ), Divi::meta_keys() ) as $key ) {
+			$value = get_post_meta( $source->ID, $key, true );
+			if ( '' !== $value ) {
+				update_post_meta( $id, $key, $value );
+			}
+		}
+		foreach ( get_object_taxonomies( $source->post_type ) as $taxonomy ) {
+			$terms = wp_get_object_terms( $source->ID, $taxonomy, array( 'fields' => 'ids' ) );
+			if ( ! is_wp_error( $terms ) && $terms ) {
+				wp_set_object_terms( $id, $terms, $taxonomy );
+			}
+		}
+		Divi::flush( $id );
+		return self::write_result( $id, null ) + array( 'source_id' => $source->ID );
+	}
+
+	public static function tb_list(): array {
+		return array(
+			'available' => ThemeBuilder::available(),
+			'templates' => ThemeBuilder::list_templates(),
+		);
+	}
+
+	public static function tb_save( WP_REST_Request $r ) {
+		$args = $r->get_json_params();
+		return ThemeBuilder::save_template( is_array( $args ) ? $args : array() );
 	}
 }

@@ -40,33 +40,57 @@ state left by the previous op.
 Auth: WordPress Application Passwords over HTTPS. Plain http is refused except
 for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 
-## Tools (Phase 1, done)
+## Tools (0.2.0)
 
 | Tool | Toolset |
 |---|---|
 | `divi_sites` | always |
-| `divi_page_list`, `divi_page_get`, `divi_page_find`, `divi_page_edit`, `divi_page_write`, `divi_page_create`, `divi_snapshots` | pages |
+| `divi_page_list`, `divi_page_get` (outline / node / markup / rendered), `divi_page_find`, `divi_page_edit`, `divi_page_write`, `divi_page_create` (new or `from_id` duplicate), `divi_snapshots` | pages |
 | `divi_design_get`, `divi_cache_flush` | design |
+| `divi_theme_builder` (list / save) | theme-builder |
 
-Verified live on WordPress 7.1.5 + Divi 5.18.2 with `bun run e2e`: create →
-front-end render → find → dry run → edit → stale-checksum refusal → front end
-updated → restore to exact original bytes → restore is itself undoable.
+Verified live with `bun run e2e` on wp-env (MySQL) and WordPress Studio
+(SQLite), WordPress 7.1–7.2 + Divi 5.18.2: create → render → find → dry run →
+edit → stale-checksum refusal → restore to exact bytes → rendered text →
+byte-identical duplicate → default Theme Builder header created, listed, shown
+on the front end, then edited with a snapshot → uninstall leaves nothing.
+
+Theme Builder writes go through Divi's own `et_theme_builder_insert_layout()`
+and `et_theme_builder_store_template()`. Divi does not attach a new template to
+the Theme Builder post, so the plugin adds the `_et_template` row (and updates
+`et_tb_templates_backup_<id>` if a save is mid-flight). New layouts are deleted
+again if any step fails.
 
 ## Roadmap
 
-**Phase 1b: free-tier parity**
-- Design writes: colors, variables, presets via Divi's APIs (with lock + CSS flush).
-- Module schema read (`divi_schema`), so the agent can check attr names before writing.
-- Divi nesting validation before writes (section → row → column → module).
-- Theme Builder read: templates and their header/body/footer layouts.
-- Single-page SEO get/set.
-- Render check: fetch the page and report modules that rendered empty.
+**Next: correctness**
+- Module schema read from Divi's own registry (`ModuleRegistration::get_all_core_modules_metadata()`), so the agent can check attr names before writing.
+- Nesting validation before writes (section → row → column → module, plus each module's `childrenName`); Divi has no server-side validator.
+- Save through Divi's `SavingUtility::prepare_content_for_db()` and the `divi_visual_builder_rest_*` save hooks, like the Visual Builder does.
+- Global-layout guard: refuse a write that changes `divi/global-layout` wrappers.
 
-**Phase 2: the Pro-style extras**
-- **Bulk SEO** (`seo` toolset): `plan` (1–50 pages, hashed, expires) → `apply` → `undo`, with per-page recovery records. Providers: Yoast, Rank Math, TSF, SEOPress, detected by capability rather than pinned versions.
-- **Header/footer transfer** (`transfer` toolset): `export` builds a bundle of the layout plus every color, variable, preset and image it references; `plan` against the target shows create/map/conflict per token (matched by id, then by value); `apply` creates what's missing, rewrites ids in the markup, then writes the layout through the guarded path.
+**Then: the Pro-style extras**
+- **Design writes:** `GlobalData::set_global_variables()` (Divi's own lock + stale check), `set_global_colors()`, `GlobalPreset::save_data()`, snapshotted, one CSS rebuild per batch.
+- **SEO** (`seo` toolset): single page, then `plan` (1–50 pages, hashed, expires) → `apply` → `undo`. Providers: Yoast, Rank Math, TSF, SEOPress, detected by capability rather than pinned versions.
+- **Header/footer transfer** (`transfer` toolset): export via Divi's `PortabilityPost` JSON (layout + presets + colors + variables), plan against the target (resolved / collision / missing per reference), apply with remapping, all through the guarded path.
+- **Remote HTTP + OAuth** endpoint inside the plugin, for Claude/ChatGPT directory listing.
 
 **Not planned:** FluentCart tools.
+
+## Prior art (researched 2026-12-10)
+
+Ideas, not code, unless the license allows and the notice is kept:
+
+| Project | License | Took from it |
+|---|---|---|
+| rubicon/diviops (fork of oaris-dev/diviops) | MIT server, GPL-2.0-or-later plugins | Theme Builder template semantics, raw-copy duplicate, global-layout guard idea, validator rule catalog |
+| oaris-dev/diviops | MIT / GPL-2.0-or-later | Cross-site preflight (verdict + fingerprint) design |
+| SaschaKohler/diviskit | MIT server / GPL plugins | Attribute evidence levels; reject undeclared CSS variables |
+| oussamaelhajoui/divi5-mcp | MIT + Commons Clause | Ideas only: dry-run plan tokens, OAuth 2.1 in-plugin, transfer bundles |
+| Devon107/wp-divi-mcp, staffzeno/mcp-divi | GPL-2.0-or-later (header only) | Ideas only: module.json catalog, signed preview links |
+
+Divi 5.18.2 has no Abilities API or MCP code; Elegant Themes' official Divi MCP
+was announced but not shipped.
 
 ## First user: the mrdemonwolf.com rebuild
 
@@ -84,8 +108,7 @@ stopgap. Its rules shape this project:
 | Never write colors, variables or presets | Design tools are read-only |
 | Claude Code / Codex on the Mac reach `.local` directly, no tunnel | Plain http allowed for `.local` |
 
-Not covered yet, from Divi Connect's tool list: rendered-page read,
-duplicate page. Never test against the real LocalWP site without asking.
+Never test against the real LocalWP site without asking.
 
 ## Distribution
 

@@ -27,7 +27,7 @@ const checksumOf = (t) => t.match(/checksum=([0-9a-f]{64})/)?.[1];
 
 const { tools } = await client.listTools();
 const bytes = JSON.stringify(tools).length;
-ok(tools.length <= 20, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
+ok(tools.length <= 12, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
 
 const sites = await call('divi_sites');
 const hs = sites.json?.[0];
@@ -87,6 +87,27 @@ ok(html3.includes('Howl at the moon') && !html3.includes('Edited by divi-mcp'), 
 
 const after = await call('divi_snapshots', { id });
 ok(after.json?.length === 2, 'the restore itself was snapshotted (undoable)');
+
+const rendered = await call('divi_page_get', { id, view: 'rendered' });
+ok(/rendered [1-9]\d+ bytes/.test(rendered.text) && rendered.text.includes('Howl at the moon'), 'rendered view returns the visible text Divi renders');
+
+const dup = await call('divi_page_create', { from_id: id, title: 'divi-mcp e2e copy' });
+const srcMarkup = (await call('divi_page_get', { id, view: 'markup' })).text.split('\n\n').slice(1).join('\n\n');
+const dupMarkup = dup.json ? (await call('divi_page_get', { id: dup.json.id, view: 'markup' })).text.split('\n\n').slice(1).join('\n\n') : '';
+ok(!dup.error && dup.json?.source_id === id && dupMarkup === srcMarkup, 'duplicate is a byte-for-byte copy');
+
+const stamp = `e2e header ${Date.now()}`;
+const tbMarkup = `<!-- wp:divi/section {"builderVersion":"5.18.2"} -->\n<!-- wp:divi/row {"builderVersion":"5.18.2"} -->\n<!-- wp:divi/column {"builderVersion":"5.18.2"} -->\n${text('TB header', stamp)}\n<!-- /wp:divi/column -->\n<!-- /wp:divi/row -->\n<!-- /wp:divi/section -->`;
+const tb = await call('divi_theme_builder', { action: 'save', default: true, header: { markup: tbMarkup, title: 'e2e header' } });
+const headerId = tb.json?.template?.header?.id;
+ok(!tb.error && headerId && tb.json.created_layouts.includes(headerId), `default template got a new header layout (#${headerId})`);
+const tbList = await call('divi_theme_builder', { action: 'list' });
+ok(tbList.json?.templates?.some((t) => t.default && t.header?.id === headerId), 'theme builder list shows the default template with that header');
+const htmlTb = await (await fetch(created.json.link)).text();
+ok(htmlTb.includes(stamp), 'front end renders the new Theme Builder header');
+const hdrCk = checksumOf((await call('divi_page_get', { id: headerId })).text);
+const hdrEdit = await call('divi_page_edit', { id: headerId, checksum: hdrCk, ops: [{ op: 'set_attrs', path: '0.0.0.0.0', patch: { content: { innerContent: { desktop: { value: `${stamp} edited` } } } } }] });
+ok(!hdrEdit.error && hdrEdit.json?.snapshot_id && (await (await fetch(created.json.link)).text()).includes(`${stamp} edited`), 'header layout edits are snapshotted and show on the front end');
 
 const design = await call('divi_design_get', { section: 'colors' });
 ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);

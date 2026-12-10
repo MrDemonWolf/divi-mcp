@@ -4,9 +4,10 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { type Config, loadConfig, setupGuide } from './config.js';
 import { registerDesignTools } from './tools/design.js';
 import { registerPageTools } from './tools/pages.js';
+import { registerThemeBuilderTools } from './tools/theme-builder.js';
 import { json, makeCtx } from './tools/util.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 let config: Config;
 try {
@@ -43,6 +44,7 @@ server.registerTool(
 
 if (config.toolsets.has('pages')) registerPageTools(server, ctx);
 if (config.toolsets.has('design')) registerDesignTools(server, ctx);
+if (config.toolsets.has('theme-builder')) registerThemeBuilderTools(server, ctx);
 
 await server.connect(new StdioServerTransport());
 

@@ -4,7 +4,7 @@ Tags: divi, mcp, ai, rest-api, page-builder
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,6 +34,13 @@ affiliated with or endorsed by Elegant Themes.
 3. Add the site to the divi-mcp server's sites.json.
 
 == Changelog ==
+
+= 0.2.0 =
+* Theme Builder: list templates and create or update them (site-wide default or by condition) with new header, body and footer layouts, using Divi's own Theme Builder functions. Nothing is left half-built if a step fails.
+* Rendered view: read the HTML Divi renders for a page, to check nothing rendered empty.
+* Duplicate: byte-for-byte copy of a page, post or project with its template, featured image and terms.
+* Cache clearing uses Divi's own post-meta cache API (modules, fonts and features).
+* Writes work on SQLite sites such as WordPress Studio.
 
 = 0.1.0 =
 * First release: page read, tree edits, create, snapshots and restore, design read, cache flush.

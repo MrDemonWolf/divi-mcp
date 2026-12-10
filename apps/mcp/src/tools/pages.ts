@@ -37,11 +37,11 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
 
   tool(server, ctx, 'divi_page_get', {
     description:
-      'Read a Divi page. view=outline (default) gives one line per block with its path; view=node gives one block\'s full attrs and markup; view=markup gives the whole page. Always returns the checksum that edits must pass back.',
+      'Read a Divi page. view=outline (default) gives one line per block with its path; view=node gives one block\'s full attrs and markup; view=markup gives the whole page; view=rendered gives the visible text Divi renders (use it to check a module did not render empty). Always returns the checksum that edits must pass back.',
     inputSchema: {
       ...siteArg,
       id: z.number().int(),
-      view: z.enum(['outline', 'node', 'markup']).optional(),
+      view: z.enum(['outline', 'node', 'markup', 'rendered']).optional(),
       path: z.string().optional().describe('Block path for view=node, or subtree root for view=outline'),
       depth: z.number().int().min(0).optional().describe('Outline depth limit'),
     },
@@ -51,6 +51,18 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
       const head = `#${post.id} "${post.title}" (${post.type}, ${post.status}) checksum=${post.checksum}`;
       const view = a.view ?? 'outline';
       if (view === 'markup') return text(`${head}\n\n${post.content}`);
+      if (view === 'rendered') {
+        const r = await c.render(a.id);
+        const visible = r.html
+          .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+          .replace(/<\/(p|h[1-6]|li|div|section|a)>/gi, '\n')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n\s*\n+/g, '\n')
+          .trim();
+        return text(`${head}\nrendered ${r.bytes} bytes of HTML; visible text:\n\n${visible.slice(0, 6000)}${visible.length > 6000 ? '\n…' : ''}`);
+      }
       const doc = parse(post.content);
       if (view === 'node') {
         if (!a.path) throw new Error('view=node needs a path');
@@ -115,15 +127,22 @@ export function registerPageTools(server: McpServer, ctx: Ctx): void {
   });
 
   tool(server, ctx, 'divi_page_create', {
-    description: 'Create a page (draft by default) from Divi block markup. The page-level divi/placeholder wrapper is added if missing.',
+    description:
+      'Create a page (draft by default) from Divi block markup, or duplicate an existing one with from_id (a byte-for-byte copy with its template, featured image and terms; SEO fields are not copied). The divi/placeholder wrapper is added to new markup if missing.',
     inputSchema: {
       ...siteArg,
-      title: z.string().min(1),
-      markup: z.string(),
+      title: z.string().min(1).optional().describe('Required with markup; defaults to "<source> (copy)" with from_id'),
+      markup: z.string().optional(),
+      from_id: z.number().int().optional().describe('Duplicate this page/post/project instead of using markup'),
       type: z.enum(['page', 'post', 'project']).optional(),
       status: z.enum(['draft', 'publish', 'private', 'pending']).optional(),
     },
     run: async (c, a) => {
+      if (a.from_id !== undefined) {
+        if (a.markup !== undefined) throw new Error('Pass either markup or from_id, not both');
+        return json(await c.duplicate(a.from_id, { title: a.title, status: a.status ?? 'draft' }));
+      }
+      if (a.markup === undefined || !a.title) throw new Error('New pages need title and markup (or use from_id to duplicate)');
       const markup = ensurePlaceholder(a.markup);
       parse(markup);
       return json(await c.createPost({ title: a.title, type: a.type ?? 'page', status: a.status ?? 'draft', content: markup }));

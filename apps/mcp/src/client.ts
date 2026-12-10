@@ -56,9 +56,12 @@ export class WpClient {
 
   async request<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
     // ?rest_route= works with and without pretty permalinks.
+    // Keep the route's slashes literal: Divi only registers its modules (needed
+    // to render) when the request URI contains "?rest_route=/", not "%2F".
     const url = new URL(this.site.url + '/');
-    url.searchParams.set('rest_route', `/${REST_NS}${route}`);
-    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== '') params.set(k, String(v));
+    url.search = `?rest_route=/${REST_NS}${route}${params.size ? '&' + params.toString() : ''}`;
 
     const res = await fetch(url, {
       method,
@@ -106,6 +109,18 @@ export class WpClient {
   }
   design() {
     return this.request<{ colors: unknown; variables: unknown; presets: unknown }>('GET', '/design');
+  }
+  render(id: number) {
+    return this.request<{ id: number; bytes: number; html: string }>('GET', `/posts/${id}/render`);
+  }
+  duplicate(id: number, body: { title?: string; status?: string }) {
+    return this.request<WriteResult & { source_id: number }>('POST', `/posts/${id}/duplicate`, body);
+  }
+  themeBuilder() {
+    return this.request<{ available: boolean; templates: unknown[] }>('GET', '/theme-builder');
+  }
+  saveTemplate(body: Record<string, unknown>) {
+    return this.request<Record<string, unknown>>('POST', '/theme-builder/templates', body);
   }
   flushCache(postId?: number) {
     return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});

@@ -45,9 +45,11 @@ final class Divi {
 	 * which also clears known page-cache plugins via et_core_clear_wp_cache().
 	 */
 	public static function flush( $post_id = 'all' ): string {
-		if ( is_numeric( $post_id ) ) {
-			// Divi caches which modules a page uses; after a programmatic edit a
-			// stale list leaves sliders and animations inert until it is rebuilt.
+		// Divi caches which modules, fonts and features a page uses; after a
+		// programmatic edit a stale list leaves sliders and animations inert.
+		if ( method_exists( '\ET_Core_PageResource', 'clear_post_meta_caches' ) ) {
+			\ET_Core_PageResource::clear_post_meta_caches( is_numeric( $post_id ) ? array( (int) $post_id ) : 'all' );
+		} elseif ( is_numeric( $post_id ) ) {
 			delete_post_meta( (int) $post_id, '_divi_dynamic_assets_cached_modules' );
 		} else {
 			delete_post_meta_by_key( '_divi_dynamic_assets_cached_modules' );
@@ -60,6 +62,22 @@ final class Divi {
 			clean_post_cache( (int) $post_id );
 		}
 		return 'wp';
+	}
+
+	/** Server-side render of a post's stored Divi content, the way the front end runs it. */
+	public static function render( int $post_id ): string {
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return '';
+		}
+		$previous        = $GLOBALS['post'] ?? null;
+		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $post );
+		$renderer = '\ET\Builder\VisualBuilder\PluginCompat\Seo\SeoRenderedContent';
+		$html     = class_exists( $renderer ) ? $renderer::render( $post->post_content, $post_id ) : apply_filters( 'the_content', $post->post_content );
+		$GLOBALS['post'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		wp_reset_postdata();
+		return (string) $html;
 	}
 
 	public static function design(): array {
