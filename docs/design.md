@@ -49,6 +49,8 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | `divi_design_get`, `divi_cache_flush` | design |
 | `divi_theme_builder` (list / save) | theme-builder |
 | `divi_seo` (get / set / plan / apply) | seo |
+| `divi_design_set` | design |
+| `divi_transfer` (plan / apply, needs 2+ sites) | transfer |
 
 Verified live with `bun run e2e` on wp-env (MySQL) and WordPress Studio
 (SQLite), WordPress 7.1–7.2 + Divi 5.18.2: create → render → find → dry run →
@@ -71,14 +73,18 @@ The plugin serves Divi's own catalog (`ModuleRegistration::get_all_core_modules_
 - Validation also checks each group's setting keys (`meta`, `advanced`, `decoration`, `innerContent`) and the style keys under `decoration`, as warnings. Divi's metadata lists for `advanced` are incomplete (rows use `advanced.flexColumnStructure`, which is not listed), so those are not checked.
 - `divi_seo`: Rank Math, Yoast SEO, The SEO Framework, SEOPress, detected by loaded constants/classes, not pinned versions. Fields: title, description, focus_keyword, canonical, noindex. Each write snapshots the provider's raw meta (`kind: meta` snapshots; restore needs no checksum). Bulk is stateless: `plan` returns a sha256 over the touched fields' current values plus the proposal; `apply` recomputes it and refuses on any difference. Yoast's indexable is rebuilt after a write. Verified live with Rank Math 1.0.284 (newer than the versions DiviOps pins). Note: Rank Math prints nothing in `<head>` until its setup wizard is completed or skipped.
 
+**Done in 0.5.0: design writes, transfer, guidance**
+- `divi_design_set` writes colors and variables via `GlobalData`. Divi's variables lock uses `GET_LOCK`, which SQLite answers with `'1=1'`; the plugin supplies the lock through Divi's `et_builder_5_global_variables_got_lock` filter, backed by an atomic option row, for its own call only. Divi returns variable buckets as `stdClass`, so values are normalized to arrays before merging. Variables are archived, never dropped (Divi rejects missing ids).
+- `divi_transfer` plans and applies page or header/body/footer copies between configured sites, carrying `gcid-*`/`gvid-*` tokens and source-hosted images (re-uploaded through core `/wp/v2/media`). Missing presets block unless explicitly dropped. Verified both directions between MySQL and SQLite.
+- `plugin/skills/divi-mcp/SKILL.md`: the extended guidance, also Gemini's context file.
+
 **Next: correctness**
 - Save through Divi's own path, like the Visual Builder.
 - Save through Divi's `SavingUtility::prepare_content_for_db()` and the `divi_visual_builder_rest_*` save hooks, like the Visual Builder does.
 - Global-layout guard: refuse a write that changes `divi/global-layout` wrappers.
 
 **Then: the Pro-style extras**
-- **Design writes:** `GlobalData::set_global_variables()` (Divi's own lock + stale check), `set_global_colors()`, `GlobalPreset::save_data()`, snapshotted, one CSS rebuild per batch.
-- **Header/footer transfer** (`transfer` toolset): export via Divi's `PortabilityPost` JSON (layout + presets + colors + variables), plan against the target (resolved / collision / missing per reference), apply with remapping, all through the guarded path.
+- **Preset writes:** `GlobalPreset::save_data()` with `process_presets_for_import()` remapping, so transfers can carry presets too.
 - **Remote HTTP + OAuth** endpoint inside the plugin, for Claude/ChatGPT directory listing.
 
 **Not planned:** FluentCart tools.

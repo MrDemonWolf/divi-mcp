@@ -56,6 +56,27 @@ jobs:
       - name: Run the live suite
         if: env.DIVI_ZIP_URL != ''
         run: bun run e2e
+      - name: Second site for cross-site transfer (wp-env tests site, port 8891)
+        if: env.DIVI_ZIP_URL != ''
+        run: |
+          echo '{ "testsEnvironment": true, "testsPort": 8891 }' > .wp-env.override.json
+          npx -y @wordpress/env@12.2.0 start
+          W="npx -y @wordpress/env@12.2.0 run tests-cli wp"
+          $W theme activate Divi
+          $W plugin activate mcp-bridge-for-divi
+          PASS=$($W user application-password create admin transfer --porcelain | tail -1 | tr -d '\r')
+          node -e '
+            const fs = require("fs");
+            const one = JSON.parse(fs.readFileSync(".local/sites.json", "utf8"));
+            one.sites.tests = { url: "http://localhost:8891", user: "admin", appPassword: process.argv[1] };
+            fs.writeFileSync(".local/two-sites.json", JSON.stringify(one));
+          ' "$PASS"
+      - name: Cross-site transfer suite (both directions)
+        if: env.DIVI_ZIP_URL != ''
+        working-directory: apps/mcp
+        run: |
+          DIVI_MCP_CONFIG=$GITHUB_WORKSPACE/.local/two-sites.json FROM=local TO=tests bun run e2e:transfer
+          DIVI_MCP_CONFIG=$GITHUB_WORKSPACE/.local/two-sites.json FROM=tests TO=local bun run e2e:transfer
       - name: WordPress debug log on failure
         if: failure() && env.DIVI_ZIP_URL != ''
         run: npx -y @wordpress/env@12.2.0 run cli cat wp-content/debug.log | tail -200 || true

@@ -6,9 +6,10 @@ import { registerDesignTools } from './tools/design.js';
 import { registerPageTools } from './tools/pages.js';
 import { registerSeoTools } from './tools/seo.js';
 import { registerThemeBuilderTools } from './tools/theme-builder.js';
+import { registerTransferTools } from './tools/transfer.js';
 import { json, makeCtx } from './tools/util.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 let config: Config;
 try {
@@ -47,6 +48,7 @@ if (config.toolsets.has('pages')) registerPageTools(server, ctx);
 if (config.toolsets.has('design')) registerDesignTools(server, ctx);
 if (config.toolsets.has('theme-builder')) registerThemeBuilderTools(server, ctx);
 if (config.toolsets.has('seo')) registerSeoTools(server, ctx);
+if (config.toolsets.has('transfer') && config.sites.size > 1) registerTransferTools(server, ctx);
 
 await server.connect(new StdioServerTransport());
 

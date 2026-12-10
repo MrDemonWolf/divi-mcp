@@ -4,7 +4,7 @@ Tags: divi, mcp, ai, rest-api, page-builder
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -34,6 +34,11 @@ affiliated with or endorsed by Elegant Themes.
 3. Add the site to the divi-mcp server's sites.json.
 
 == Changelog ==
+
+= 0.5.0 =
+* Design writes: global colors and design variables through Divi's own GlobalData API, with a site-wide snapshot before every change. Works on SQLite sites (WordPress Studio), where Divi's own variable lock cannot.
+* Security: Theme Builder layouts need Theme Builder rights on every route; unknown list statuses are refused; private posts need publish rights; SEO canonical and noindex need the SEO plugin's advanced permission; unchanged writes skip snapshots; uninstall covers multisite.
+* Code passes PHPCS (WordPress-Extra and security sniffs), PHPStan and WordPress.org Plugin Check.
 
 = 0.4.0 =
 * SEO: read and set title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress, detected by what is active rather than by version.

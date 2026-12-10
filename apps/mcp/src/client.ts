@@ -121,6 +121,27 @@ export class WpClient {
     return json as T;
   }
 
+  /** Upload a file to the WordPress media library (core REST route). */
+  async uploadMedia(bytes: ArrayBuffer, filename: string, contentType: string): Promise<{ id: number; source_url: string }> {
+    await this.checkTransport();
+    const url = new URL(this.site.url + '/');
+    url.search = '?rest_route=/wp/v2/media';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: this.auth,
+        'Content-Type': contentType,
+        'Content-Disposition': `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, '_')}"`,
+      },
+      body: bytes,
+      redirect: 'error',
+      signal: AbortSignal.timeout(120_000),
+    });
+    const json = (await res.json().catch(() => null)) as { id?: number; source_url?: string; message?: string } | null;
+    if (!res.ok || !json?.id || !json.source_url) throw new WpError(`Media upload failed (HTTP ${res.status}): ${json?.message ?? 'no details'}`, res.status);
+    return { id: json.id, source_url: json.source_url };
+  }
+
   handshake() {
     return this.request<Record<string, unknown>>('GET', '/handshake');
   }

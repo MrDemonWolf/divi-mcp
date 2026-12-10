@@ -11,7 +11,7 @@
  * Plugin Name:       MCP Bridge for Divi
  * Plugin URI:        https://github.com/MrDemonWolf/divi-mcp
  * Description:       Thin, safe REST bridge for the divi-mcp server: checksum-guarded writes, automatic snapshots, read-back verification and Divi's own cache flush.
- * Version:           0.4.0
+ * Version:           0.5.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            MrDemonWolf, Inc.
@@ -33,7 +33,7 @@ namespace MrDemonWolf\DiviMcp;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const REST_NS = 'mdw-divi-mcp/v1';
 
 require_once __DIR__ . '/includes/class-divi.php';
