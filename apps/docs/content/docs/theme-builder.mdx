@@ -1,0 +1,58 @@
+---
+title: Theme Builder
+description: Create and edit the site-wide header and footer, or templates for specific pages.
+---
+
+`divi_theme_builder` works with Divi's Theme Builder templates. A template has three areas: header, body and footer. Each area points at a layout.
+
+## List templates
+
+```json
+{ "action": "list" }
+```
+
+Returns each template, its conditions and its header, body and footer layout ids.
+
+## Create the site-wide header and footer
+
+Pass `default: true` to target the Default Website Template:
+
+```json
+{
+  "action": "save",
+  "default": true,
+  "header": { "markup": "<!-- wp:divi/section ... -->", "title": "Site header" },
+  "footer": { "markup": "<!-- wp:divi/section ... -->", "title": "Site footer" }
+}
+```
+
+## Templates for specific pages
+
+Other templates need `use_on` conditions, and can take `exclude_from`:
+
+| Condition | Matches |
+|---|---|
+| `homepage` | The home page |
+| `singular:post_type:page:all` | Every page |
+| `singular:post_type:page:id:12` | Page 12 |
+| `archive:taxonomy:category:all` | Category archives |
+| `404` | The 404 page |
+
+## Each area
+
+| Field | Does |
+|---|---|
+| `markup` | Creates a new layout from Divi markup (validated first) |
+| `layout_id` | Reuses an existing layout of that area; `0` removes it so Divi's default shows |
+| `title` | Layout title |
+| `enabled: false` | Hides the area, for example no header on a landing page |
+
+## Edit an existing header or footer
+
+Layouts are posts. Find the layout id with `list`, then edit it with `divi_page_get` and `divi_page_edit` like any page. The edit is checksummed, validated and snapshotted.
+
+## How it saves
+
+Writes go through Divi's own `et_theme_builder_insert_layout()` and `et_theme_builder_store_template()`. Divi does not attach a new template to the Theme Builder post by itself, so the plugin adds that link (and updates Divi's in-flight backup if a save is mid-way). If any step fails, the new layouts are deleted again. Nothing is left half-built.
+
+Theme Builder work needs `edit_others_posts` and `edit_theme_options`. See [Permissions](/docs/safety#permissions).

@@ -9,6 +9,7 @@ in `docs/design.md`.
 | Path | What |
 |---|---|
 | `apps/mcp/` | MCP server (`@mrdemonwolf/divi-mcp`). Parsing and tree edits live here. |
+| `apps/docs/` | Docs site (Fumadocs on Next.js, static export to GitHub Pages). Standalone: own `bun.lock`, not a workspace, so Next.js stays out of the root lockfile. `bun run docs:dev` / `docs:build`. |
 | `apps/mcp-bridge-for-divi/` | WordPress plugin (GPL-3.0-or-later, © MrDemonWolf, Inc.; wordpress.org-style `readme.txt`). The folder name is the plugin slug — don't rename it. |
 | `plugin/` | Agent plugin for Claude Code and Codex (`.claude-plugin/plugin.json`, portable `plugin.json` + `mcp.json`). Listed in the `MrDemonWolf/agent-den` marketplace. |
 | `plugin/server/index.mjs` | **Generated** single-file bundle of `apps/mcp`. Never edit; run `bun run bundle`. Committed so plugin installs need no build. |

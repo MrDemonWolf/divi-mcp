@@ -1,0 +1,44 @@
+---
+title: divi-mcp documentation
+description: Safe, tree-based Divi 5 editing for Claude, Codex, Gemini CLI and any other MCP client.
+---
+
+divi-mcp lets an AI client read and edit Divi 5 pages on your WordPress site. It has two parts:
+
+| Part | Where it runs | What it does |
+|---|---|---|
+| **divi-mcp server** | Your computer, next to your AI app | Parses Divi's block markup, builds the page tree, applies edits, validates the result. |
+| **MCP Bridge for Divi** | Your WordPress site (a plugin) | Moves raw bytes, guards every write, takes snapshots, calls Divi's own APIs. |
+
+The server talks to the plugin over the WordPress REST API with an Application Password. It talks only to the sites you configure and sends no data to MrDemonWolf or anyone else.
+
+```text
+MCP client ──stdio──► divi-mcp server (TypeScript, your computer)
+                        • parse and serialize block markup (lossless)
+                        • tree ops, outline, find, structure validation
+                        └─ REST + Application Password ─► MCP Bridge for Divi (PHP)
+                                                           • raw read/write + checksum
+                                                           • lock → snapshot → write → read back → revert on mismatch
+                                                           • Divi cache flush, design data
+```
+
+## Why a tree
+
+Divi 5 stores a page as nested block markup: section, row, column, module. divi-mcp parses that into a tree and gives every block a path such as `0.0.0.0.1`. The AI reads an outline, finds the block it wants, and changes only that block.
+
+Blocks you did not touch keep their exact original bytes. That is what makes it safe to edit pages that were built by hand in the Visual Builder.
+
+It also has everyday WordPress tools for posts, pages, categories, tags, media, menus and the site title, so an agent can finish the job around the layout.
+
+## Where to go next
+
+<Cards>
+  <Card title="Getting started" href="/docs/getting-started">Install the WordPress plugin and the AI side, then connect a site.</Card>
+  <Card title="Tools" href="/docs/tools">Every divi_* tool and its key parameters.</Card>
+  <Card title="Safety" href="/docs/safety">Checksums, snapshots, validation and permissions.</Card>
+  <Card title="Comparison" href="/docs/comparison">How divi-mcp differs from DiviOps and Divi Connect.</Card>
+</Cards>
+
+<Callout title="Trademark">
+Divi is a registered trademark of Elegant Themes, Inc. divi-mcp is not affiliated with or endorsed by Elegant Themes.
+</Callout>

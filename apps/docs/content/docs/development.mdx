@@ -1,0 +1,79 @@
+---
+title: Development
+description: Repository layout, local WordPress, checks, end-to-end tests and CI.
+---
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `apps/mcp/` | The MCP server (`@mrdemonwolf/divi-mcp`). Parsing and tree edits live here. |
+| `apps/mcp-bridge-for-divi/` | The WordPress plugin. The folder name is the plugin slug, so don't rename it. |
+| `apps/docs/` | This documentation site. |
+| `plugin/` | Agent plugin for Claude Code and Codex, listed in the `MrDemonWolf/agent-den` marketplace. |
+| `plugin/server/index.mjs` | Generated single-file bundle of `apps/mcp`. Never edit it; run `bun run bundle`. It is committed so plugin installs need no build. |
+| `plugin/skills/divi-mcp/` | The agent skill: verified Divi 5 attribute paths and the safe edit loop. Also Gemini's context file. |
+| `gemini-extension.json` | Gemini CLI extension, at the repo root as Gemini requires. |
+| `docs/design.md` | Architecture, decisions and roadmap. |
+| `examples/streamer/` | A real site built only through the MCP tools; doubles as a full rebuild test. |
+| `scripts/` | Local WordPress, plugin zip, version check. |
+
+## Commands
+
+```bash
+bun install
+bun run check          # typecheck, unit tests, build (apps/mcp)
+bun run wp:up          # local WordPress + Divi on http://localhost:8890
+bun run e2e            # live end-to-end test against the local site
+bun run bundle         # rebuild plugin/server/index.mjs after any apps/mcp change
+bun run bundle:check   # fails if the committed bundle is stale
+claude plugin validate plugin
+(cd apps/mcp-bridge-for-divi && composer install && composer check)   # PHPCS + PHPStan
+scripts/build-plugin-zip.sh       # installable zip, runtime files only (with the GitHub updater)
+scripts/build-plugin-zip.sh --wporg   # WordPress.org variant, updater removed
+node scripts/check-versions.mjs   # every version string agrees
+```
+
+Run `bun run check`, `composer check`, `bun run e2e` and `bun run bundle:check` before calling a change done. Unit tests don't prove Divi behaviour; only the e2e run does.
+
+## Local WordPress
+
+`bun run wp:up` starts WordPress with `@wordpress/env` (Docker) on port 8890, activates Divi and the plugin, installs Rank Math, creates an Application Password and writes `.local/sites.json`.
+
+Divi is licensed software and is not in the repository. The script unzips it from `~/Downloads/Divi.zip`; set `DIVI_ZIP` to use another path. `bun run wp:down` stops it, and `scripts/dev-wp.sh reset` wipes the database. Never commit `.local/`.
+
+## End-to-end tests
+
+The live suite runs on wp-env (MySQL) and WordPress Studio (SQLite). It covers create, render, find, dry run, edit, stale-checksum refusal, restore to exact bytes, rendered text, byte-identical duplicate, the Theme Builder header, SEO, design writes, presets, permission checks with real Editor and Contributor users, and that uninstall leaves nothing behind. A second suite runs cross-site transfer in both directions.
+
+## CI workflows
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| `ci.yml` | Push and PR to `main` | Server typecheck, tests, build, bundle check, version check, Claude plugin validator. PHP 8.0, 8.3 and 8.4: lint, `composer validate`, `composer audit`, PHPCS, PHPStan. WordPress.org Plugin Check on the `--wporg` zip. |
+| `e2e.yml` | Push, PR, nightly | Live suite on wp-env with Divi and Rank Math, then a second site and the transfer suite both ways. |
+| `release.yml` | `v*` tags | Checks the tag matches every version string, runs all checks, builds the zip, and publishes a GitHub release with notes from the readme changelog. Installed plugins pick that release up as an update. |
+
+The e2e job needs the `DIVI_ZIP_URL` repository secret: a private, expiring download link for the Divi zip. Without it the job reports a skip. The zip is never logged or uploaded.
+
+## Rules
+
+- Parse block markup in TypeScript, not PHP. The plugin only moves raw bytes.
+- Untouched blocks keep their original bytes.
+- New write routes go through the guarded write path.
+- Use Divi's own APIs for cache flushes and global writes.
+- Add an operation to an existing tool before adding a tool; put new areas behind a toolset.
+- Anything new the plugin stores is removed in `uninstall.php` and checked by the e2e uninstall step.
+- A version bump touches `apps/mcp/package.json`, `VERSION` in `src/index.ts`, both plugin manifests, `gemini-extension.json` and the two agent-den marketplace entries.
+- Every new source file starts with the copyright line and `SPDX-License-Identifier: GPL-3.0-or-later`.
+
+## This site
+
+```bash
+cd apps/docs
+bun install
+bun run dev                                   # http://localhost:3000
+NEXT_PUBLIC_BASE_PATH=/divi-mcp bun run build # static export to out/
+```
+
+Pages are MDX in `apps/docs/content/docs/`; `meta.json` sets the sidebar order.

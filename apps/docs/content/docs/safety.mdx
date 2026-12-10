@@ -1,0 +1,97 @@
+---
+title: Safety
+description: How divi-mcp guards every write, keeps snapshots, validates structure and checks permissions.
+---
+
+An AI agent will sometimes make a wrong edit. divi-mcp is built so that a wrong edit costs one undo, not a rebuilt page.
+
+## The write path
+
+Every write that changes a Divi layout goes through the same route in the plugin. There is no unguarded write. (The `wp_*` tools handle plain WordPress content through core REST and refuse Divi layouts; see [Tools](/docs/tools#wordpress-tools).)
+
+| Step | What happens | If it fails |
+|---|---|---|
+| 1. Checksum | The edit carries the sha256 checksum from your last read. | Refused. Re-read the page and try again. |
+| 2. Structure check | The server validates the new page against Divi's module catalog. | Refused before anything is sent. |
+| 3. Lock | The plugin takes a per-post lock, so two writes cannot interleave. | Refused with "another write is in progress". |
+| 4. Snapshot | The current version is saved as a snapshot. | Nothing is written. |
+| 5. Write | The new bytes are stored. | |
+| 6. Read back | The plugin reads the stored bytes and compares them to what was sent. | Reverted to the snapshot. |
+| 7. Cache flush | Divi's generated CSS and module cache are cleared through Divi's own API. | |
+
+If a write would not change anything, it is skipped and no snapshot is taken.
+
+A read-back mismatch usually means a content filter changed the markup. The most common cause is a user without the `unfiltered_html` capability: WordPress strips part of the markup for them. The error says which.
+
+## Lossless edits
+
+divi-mcp parses block markup in TypeScript, not PHP. PHP's `json_decode` turns `{}` into `[]` and breaks Divi attributes; JavaScript keeps them distinct.
+
+Only a block whose attributes changed is re-serialized. Every other block is written back from its original bytes. So an edit changes the blocks it touched and nothing else, even on pages built by hand in the Visual Builder.
+
+## Snapshots and undo
+
+Every write snapshots first. `divi_snapshots` lists them and restores any one.
+
+| Kind | Created by | Restore needs |
+|---|---|---|
+| `content` | Page edits, writes, restores, Theme Builder layout edits | The page's current checksum |
+| `meta` | SEO changes | Nothing extra |
+| `design` | `divi_design_set` and preset writes (use `id: 0`) | Nothing extra |
+
+A restore is snapshotted too, so you can undo the undo.
+
+Snapshots are pruned daily. Per post, the plugin keeps the newest 25, and anything younger than 30 days, but never fewer than 5. Site owners can change these numbers with the `mdw_dmcp_snapshot_keep`, `mdw_dmcp_snapshot_max_age_days` and `mdw_dmcp_snapshot_min_keep` filters.
+
+## Structure validation
+
+The plugin serves Divi's own module catalog: every core module's metadata plus every registered block type, so third-party Divi modules count as known. The server checks every write against it.
+
+**Errors** (block the write):
+
+- Unknown module names.
+- Section, row and column nesting that Divi does not allow.
+- Child modules outside their parent, such as an accordion item outside an accordion.
+- Wrong or extra children.
+- Fullwidth modules outside a fullwidth section.
+
+**Warnings** (reported, never block):
+
+- A missing `builderVersion`.
+- Attribute groups or setting keys the module does not define.
+- `var(--x)` values that are not a `gcid-` or `gvid-` token.
+
+A write is refused only when it **adds** errors. Quirks already on a page never block an unrelated edit. Use `divi_page_get` with `view: "validate"` to see a page's current state.
+
+Divi has no server-side validator of its own.
+
+## Permissions
+
+Every REST route checks a real WordPress capability. The Application Password inherits the rights of the user who created it.
+
+| Action | Needs |
+|---|---|
+| Read or edit a page, post or project | `edit_post` for that post |
+| Create | The type's `create_posts`; publish, private or future status also needs `publish_posts` |
+| Theme Builder layouts and templates | `edit_others_posts` and `edit_theme_options` |
+| Global colors, variables, presets | `edit_theme_options` |
+| SEO canonical and noindex | The SEO plugin's advanced permission, or `edit_others_posts` |
+| Site-wide cache flush | `manage_options` |
+
+Divi registers Theme Builder layouts with plain post capabilities, so without this check an Editor could rewrite the site-wide header. The plugin requires the same rights the Theme Builder itself needs on every route that touches a layout.
+
+The post types divi-mcp can touch are `page`, `post`, `project`, the three Theme Builder layout types and `et_pb_layout`. A site can narrow that with the `mdw_dmcp_post_types` filter.
+
+## Transport
+
+The server refuses plain `http://` unless the host resolves only to your own computer, or the site sets `allowInsecure` (see [Getting started](/docs/getting-started#https)). It refuses redirects, so the password is never replayed to a host you did not configure.
+
+## SQLite sites
+
+WordPress Studio and Playground run on SQLite, which has no MySQL `GET_LOCK`. On SQLite the plugin uses an atomic option row as the lock instead; a lock older than 30 seconds is treated as stale. Divi's own design-variable lock has the same problem, so for its own design writes the plugin supplies the lock through Divi's `et_builder_5_global_variables_got_lock` filter.
+
+The live end-to-end suite runs on both MySQL (wp-env) and SQLite (WordPress Studio).
+
+## Uninstall
+
+Deleting the plugin removes every snapshot, its meta, the prune schedule and the cached release check, on every site of a multisite network. The end-to-end suite checks that nothing is left behind.

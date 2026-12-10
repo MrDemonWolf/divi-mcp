@@ -1,0 +1,49 @@
+---
+title: FAQ
+description: Short answers to common questions about divi-mcp.
+---
+
+<Accordions>
+<Accordion title="Does it work with Divi 4?">
+divi-mcp is built for Divi 5 block markup, and is tested on Divi 5 only. `divi_page_list` reports whether Divi 5 built each page.
+</Accordion>
+<Accordion title="Which AI apps does it work with?">
+Claude Code, Codex and Gemini CLI have install packages. Any MCP client that can run a local stdio server can run the bundled server with `node`.
+</Accordion>
+<Accordion title="Does it send my content anywhere?">
+No. The server runs on your computer and talks only to the WordPress sites you configure. Your AI app sees what its tools return, as with any MCP server.
+</Accordion>
+<Accordion title="Can the AI break my page?">
+It can make a wrong edit, but not an unrecoverable one. Edits that would break Divi's structure are refused before saving, and every write is snapshotted first, so `divi_snapshots` can restore the previous version.
+</Accordion>
+<Accordion title="What if I edit the page in the Visual Builder while the AI is working?">
+The AI's next write is refused because the checksum no longer matches. It has to re-read the page first, so it never overwrites your change.
+</Accordion>
+<Accordion title="Will it change blocks I didn't ask about?">
+No. Only blocks whose attributes changed are re-serialized. Everything else keeps its exact original bytes.
+</Accordion>
+<Accordion title="Can I use it with more than one site?">
+Yes. List each site under `sites` in `~/.config/divi-mcp/sites.json`; every tool takes a `site` name. With two or more sites, `divi_transfer` copies layouts between them.
+</Accordion>
+<Accordion title="Does it work on LocalWP or WordPress Studio?">
+Yes. LocalWP `.local` sites on your own computer work over plain http. WordPress Studio's SQLite database is supported, and the end-to-end suite runs on it.
+</Accordion>
+<Accordion title="Can it edit normal WordPress posts, menus and media?">
+Yes. The `wp_*` tools handle posts and pages, categories and tags, media uploads with alt text, classic menus and the site title, through core WordPress REST. Divi layouts are refused there and go through the Divi tools instead.
+</Accordion>
+<Accordion title="How do I update the WordPress plugin?">
+From the Plugins screen, like any other plugin. New GitHub releases show up there and install with one click. It never updates on its own unless you turn on auto-updates.
+</Accordion>
+<Accordion title="Which SEO plugins are supported?">
+Rank Math, Yoast SEO, The SEO Framework and SEOPress.
+</Accordion>
+<Accordion title="Does it work in Codex with an environment variable password?">
+Not reliably. Codex doesn't forward arbitrary environment variables to MCP servers, and plugins can't prompt for secrets. Use `appPasswordCommand` with the macOS Keychain.
+</Accordion>
+<Accordion title="What does uninstalling the WordPress plugin leave behind?">
+Nothing. Uninstall removes every snapshot, its meta and the prune schedule, on every site of a multisite network.
+</Accordion>
+<Accordion title="Is it made by Elegant Themes?">
+No. Divi is a registered trademark of Elegant Themes, Inc. divi-mcp is made by MrDemonWolf, Inc. and is not affiliated with or endorsed by Elegant Themes.
+</Accordion>
+</Accordions>

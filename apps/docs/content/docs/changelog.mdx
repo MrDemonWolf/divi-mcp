@@ -1,0 +1,46 @@
+---
+title: Changelog
+description: Release notes for the MCP Bridge for Divi plugin and the divi-mcp server.
+---
+
+The server and the WordPress plugin share one version number. These notes come from the plugin's `readme.txt`.
+
+## Unreleased
+
+- Presets: `divi_presets` lists, imports and updates presets through Divi's `GlobalPreset` API. The site-wide design snapshot now includes presets, and `divi_transfer` imports presets the target lacks instead of refusing.
+- WordPress tools: a new `wordpress` toolset (on by default) with `wp_site`, `wp_content`, `wp_terms`, `wp_media` and `wp_menus`, over core WordPress REST. Divi layout content is refused there and stays with the `divi_page_*` tools.
+- Updates: the plugin updates itself from GitHub Releases on the Plugins screen. Only release zips from github.com are accepted; drafts and prereleases are ignored. `build-plugin-zip.sh --wporg` builds a WordPress.org variant without the updater.
+- The whole repository is now licensed GPL-3.0-or-later.
+
+## 0.5.0
+
+- Design writes: global colors and design variables through Divi's own GlobalData API, with a site-wide snapshot before every change. Works on SQLite sites (WordPress Studio), where Divi's own variable lock cannot.
+- Security: Theme Builder layouts need Theme Builder rights on every route; unknown list statuses are refused; private posts need publish rights; SEO canonical and noindex need the SEO plugin's advanced permission; unchanged writes skip snapshots; uninstall covers multisite.
+- Code passes PHPCS (WordPress-Extra and security sniffs), PHPStan and WordPress.org Plugin Check.
+
+## 0.4.0
+
+- SEO: read and set title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress, detected by what is active rather than by version.
+- Every SEO change is snapshotted and can be restored like a content edit.
+- Validation catalog now includes each module's setting and style keys, so misplaced or misspelled settings are reported.
+
+## 0.3.0
+
+- Module catalog route for structure validation, read from Divi's own module registry plus every registered block type (third-party Divi modules count as known).
+- Theme Builder: `layout_id` 0 removes a header, body or footer from a template.
+
+## 0.2.0
+
+- Theme Builder: list templates and create or update them (site-wide default or by condition) with new header, body and footer layouts, using Divi's own Theme Builder functions. Nothing is left half-built if a step fails.
+- Rendered view: read the HTML Divi renders for a page, to check nothing rendered empty.
+- Duplicate: byte-for-byte copy of a page, post or project with its template, featured image and terms.
+- Cache clearing uses Divi's own post-meta cache API (modules, fonts and features).
+- Writes work on SQLite sites such as WordPress Studio.
+
+## 0.1.0
+
+- First release: page read, tree edits, create, snapshots and restore, design read, cache flush.
+- Divi projects and Theme Builder layouts can be read and edited.
+- Every write clears Divi's dynamic-assets module cache, so sliders and animations keep working.
+- New pages use the default template, so the Theme Builder header and footer show.
+- Uninstall removes every snapshot, its meta and the prune schedule.

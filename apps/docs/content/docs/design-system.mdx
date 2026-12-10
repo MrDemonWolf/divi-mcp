@@ -1,0 +1,56 @@
+---
+title: Colors, variables and presets
+description: Read and change Divi's global colors, design variables and presets, with a site-wide undo.
+---
+
+Divi 5 keeps a design system per site: global colors (`gcid-*`), design variables (`gvid-*`) and presets. divi-mcp reads and writes all three through Divi's own APIs, never by writing Divi's options directly.
+
+## Read
+
+```json
+{ "section": "colors" }
+```
+
+`divi_design_get` returns `all` by default, or one of `colors`, `variables`, `presets`. Use the returned tokens in markup instead of hard-coded hex values.
+
+## Change colors and variables
+
+`divi_design_set` writes through Divi's `GlobalData` API.
+
+```json
+{
+  "colors": { "gcid-brand-navy": { "color": "#0A1633", "label": "Brand Navy" } },
+  "variables": {
+    "numbers": { "gvid-gap": { "value": "32px", "label": "Gap" } },
+    "fonts": { "--et_global_heading_font": { "value": "Montserrat" } }
+  }
+}
+```
+
+| Rule | Why |
+|---|---|
+| Batch changes into one call | Each call rebuilds Divi's CSS for the whole site. |
+| `null` deletes a custom color | Customizer colors can be changed, not deleted. |
+| `null` archives a variable | Divi never drops variable ids, so archived variables keep working in old markup. |
+
+Variable types: `numbers`, `strings`, `images`, `links`, `colors`, `fonts`, `gradients`.
+
+## Presets
+
+`divi_presets` lists, imports and updates presets through Divi's `GlobalPreset` API.
+
+- `list` shows presets per module, or one module with `module: "divi/button"`.
+- `import` goes through Divi's own import path. Divi dedupes and may remap ids; the mapping comes back in the result.
+- `update` patches one preset's attrs, label, or makes it the default.
+
+A module uses a preset with `"modulePreset": ["<id>"]`.
+
+## Undo
+
+Every design write takes one site-wide snapshot of colors, variables and presets together. List them and restore with:
+
+```json
+{ "id": 0, "restore": 123 }
+```
+
+No checksum is needed for design restores. Design writes need `edit_theme_options`.

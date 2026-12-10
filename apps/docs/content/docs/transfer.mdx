@@ -1,0 +1,41 @@
+---
+title: Cross-site transfer
+description: Copy a page or a Theme Builder header, body or footer between your sites, with the design tokens and images it uses.
+---
+
+`divi_transfer` copies a layout from one configured site to another. It only appears when `sites.json` lists two or more sites. To copy within one site, use `divi_page_create` with `from_id`.
+
+## Plan
+
+```json
+{ "action": "plan", "from_site": "staging", "from_id": 120, "to_site": "live", "as": "page" }
+```
+
+The plan lists everything the layout depends on and whether the target has it:
+
+| Kind | Found by | Status |
+|---|---|---|
+| Color | `gcid-*` tokens in the markup | `same`, `conflict` or `missing` |
+| Variable | `gvid-*` tokens | `same`, `conflict` or `missing` |
+| Preset | `modulePreset` and `groupPreset` ids | `same` or `missing` |
+| Image | URLs under the source site's `wp-content/uploads` | Always copied |
+
+It returns a `plan_hash`.
+
+## Apply
+
+Send the same arguments plus `plan_hash` and `action: "apply"`. It is refused if the source layout or any target token changed since the plan. Then, in order:
+
+1. Creates missing colors and variables on the target (one design snapshot you can undo).
+2. Downloads each source image, uploads it to the target's media library, and rewrites the URLs.
+3. Imports presets the target lacks and rewrites any ids Divi remapped. With `drop_missing_presets: true` it removes those references instead.
+4. Validates the result and creates a draft page, or sets the header, body or footer on the target's default template (or `template_id`).
+
+Conflicting tokens keep the target's value unless you pass `on_conflict: "use_source"`.
+
+| `as` | Creates |
+|---|---|
+| `page` | A draft page |
+| `header`, `body`, `footer` | A new layout on the target's default Theme Builder template, or the one in `template_id` |
+
+Transfers are tested in both directions between MySQL and SQLite sites.

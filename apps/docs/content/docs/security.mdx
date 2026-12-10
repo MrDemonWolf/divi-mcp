@@ -1,0 +1,66 @@
+---
+title: Security
+description: What the scanners check, what the security review found, and how to report a problem.
+---
+
+The WordPress plugin is the part that runs on your site, so it gets the most scrutiny. Every check below runs in CI on each push and pull request.
+
+## Scanners
+
+| Check | What it covers | Result |
+|---|---|---|
+| PHPCS, WordPress-Extra | WordPress coding standards | Clean |
+| PHPCS, `WordPress.Security` and `WordPress.DB` | Escaping, nonces and capability checks, input sanitizing, direct database queries | Clean |
+| PHPCompatibility | PHP 8.0 and later | Clean |
+| PHPStan level 6 with WordPress stubs | Types and API misuse | Clean |
+| WordPress.org Plugin Check | All categories, experimental included, run on the WordPress.org build | No errors |
+| `composer audit` | Known vulnerable PHP dependencies | Runs on every CI build |
+| PHP syntax lint | PHP 8.0, 8.3 and 8.4 | Runs on every CI build |
+
+Direct database calls that are on purpose (reading exact stored bytes, MySQL named locks, the snapshot prune) carry a comment with the reason.
+
+## Review findings, all fixed
+
+A source review of the plugin and server found nothing critical or high. These were fixed:
+
+| Finding | Fix |
+|---|---|
+| Divi registers Theme Builder layouts with plain post capabilities, so an Editor could rewrite the site-wide header | Every route that touches a layout needs `edit_others_posts` and `edit_theme_options` |
+| Unknown list statuses made WordPress drop its own-posts filter, listing other users' drafts and private posts | Unknown statuses are refused |
+| Creating with `private` or `future` status skipped the publish check | Needs `publish_posts`, like core REST |
+| SEO canonical and noindex had no extra check | Need the SEO plugin's advanced permission or `edit_others_posts`; an invalid canonical returns 400 instead of clearing |
+| Unchanged writes still took snapshots | Skipped |
+| Uninstall missed sites in a multisite network | Covers every site |
+| The block parser was quadratic on unclosed openers (172 KB took 1.8 s) | One comment at a time; 2 MB parses instantly |
+| Rendered-view script stripping used a backtracking regex | Linear scan |
+| The client followed redirects | Refuses redirects; plain http only to loopback |
+
+The end-to-end suite has real Editor and Contributor checks for each permission fix.
+
+## Design rules that keep it safe
+
+- Every `permission_callback` checks a real capability. Per-post routes check `edit_post` for that post.
+- Every write is checksummed, locked, snapshotted, read back and reverted on mismatch. See [Safety](/docs/safety).
+- Credentials stay on your computer. We recommend the macOS Keychain through `appPasswordCommand`.
+- divi-mcp sends no data to MrDemonWolf or anyone else.
+
+## Plugin updates
+
+The plugin updates from GitHub Releases through WordPress's own `Update URI` mechanism. It answers only for itself and only for `github.com`.
+
+| Guard | Detail |
+|---|---|
+| Source | Only a release zip whose download URL is `https://github.com/...` is accepted. A stray asset or a redirect elsewhere is rejected. |
+| Release type | Drafts and prereleases are ignored; the version must be plain `x.y.z`. |
+| Frequency | The release check is cached for 12 hours (1 hour after a failed check). |
+| Auto-update | Off. Updates install only when you click, or when you turn on auto-updates yourself. |
+
+WordPress.org does not allow plugins to update from elsewhere, so `scripts/build-plugin-zip.sh --wporg` builds a variant without the updater. CI runs Plugin Check on that variant. The end-to-end suite covers the update offer and the bad-asset rejections, and uninstall clears the cached release.
+
+## WordPress tools
+
+The `wp_*` tools use core WordPress REST with the same Application Password, so WordPress's own permission checks apply. `wp_content` refuses Divi layout content, which keeps those pages on the validated, snapshotted path, and it only trashes, never deletes. `wp_media` uploads from disk only files with a media extension.
+
+## Reporting a problem
+
+Please report security issues privately through [mrdemonwolf.com/contact](https://www.mrdemonwolf.com/contact/) rather than in a public issue.

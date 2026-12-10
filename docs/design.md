@@ -119,8 +119,8 @@ stopgap. Its rules shape this project:
 | Clear `_divi_dynamic_assets_cached_modules` after programmatic edits | Every write and flush clears it |
 | New pages use template `default` (`blank` hides header/footer) | Set on create |
 | Theme Builder header 99751 / footer 100218 (Pro-only in Divi Connect) | Editable like any page, snapshotted first |
-| Never write colors, variables or presets | Design tools are read-only |
-| Claude Code / Codex on the Mac reach `.local` directly, no tunnel | Plain http allowed for `.local` |
+| Colors, variables and presets change only through Divi's own APIs | `divi_design_set` / `divi_presets` call GlobalData and GlobalPreset, with a site-wide snapshot first |
+| Claude Code / Codex on the Mac reach local sites directly, no tunnel | Plain http allowed only when the host resolves to this machine |
 
 Never test against the real LocalWP site without asking.
 

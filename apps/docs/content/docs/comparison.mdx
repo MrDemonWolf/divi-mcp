@@ -1,0 +1,38 @@
+---
+title: Comparison
+description: How divi-mcp differs from DiviOps (free and Pro) and the Divi Connect plugin.
+---
+
+We built divi-mcp after using DiviOps as a reference. The DiviOps figures below were measured from its public repository, version 1.5.81, on 2026-11-30. Other tools change; check their current docs before you decide.
+
+## divi-mcp and DiviOps
+
+| Area | DiviOps | divi-mcp |
+|---|---|---|
+| Tools | 142 tools, about 133 KB of definitions | 19 tools in six toolsets (20 with several sites) |
+| Editing | Raw markup and string search for sections | JSON tree with path-addressed operations |
+| Concurrency | Checksum optional; section tools have none | Checksum required on every write, plus a per-post lock |
+| Snapshots | Opt-in, never pruned (pruning is Pro) | Every write; pruned daily (25 per post or 30 days, at least 5 kept) |
+| Global writes | Raw `update_option`, skipping Divi's lock and CSS flush | Divi's `GlobalData` and `GlobalPreset` APIs |
+| Cache flush | Hard-coded `et-cache` glob plus a double post write | Divi's `ET_Core_PageResource` API |
+| Header and footer between sites | Pro; no remapping of colors, presets or variables | Carries its design tokens, presets and images, and remaps them |
+| Multi-page SEO | Pro; Rank Math pinned to two versions; no Yoast | Rank Math, Yoast SEO, The SEO Framework, SEOPress, detected by what is active |
+| Sites | One per server | Named site profiles in one server |
+| Structure validation | None | Every write checked against Divi's module catalog |
+
+A smaller tool surface matters because every tool definition is sent to the model with each request. Fewer, broader tools leave more room for your page.
+
+## Divi Connect
+
+Divi Connect is a third-party WordPress plugin. The mrdemonwolf.com rebuild used it with ChatGPT as a stopgap before divi-mcp existed.
+
+| Area | Divi Connect | divi-mcp |
+|---|---|---|
+| Theme Builder header and footer | Pro only | Included; edited like any page, snapshotted first |
+| Licensing | Theme Builder editing needs its Pro tier | Free, GPL-3.0-or-later |
+
+Our notes on Divi Connect only cover the points above, so this is not a full feature comparison.
+
+## Elegant Themes
+
+As of Divi 5.18.2, Divi ships no Abilities API or MCP code. Elegant Themes has announced an official Divi MCP; it had not shipped when we checked.

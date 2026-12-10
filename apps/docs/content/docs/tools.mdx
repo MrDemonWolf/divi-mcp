@@ -1,0 +1,269 @@
+---
+title: Tools
+description: Every divi_* tool, what it does, and its key parameters.
+---
+
+divi-mcp keeps the tool surface small: 19 tools in six toolsets, or 20 when several sites are configured (`divi_transfer` only loads then). `divi_setup` replaces them all when no site is configured. Every tool except `divi_transfer` takes an optional `site` (a profile name from `sites.json`); leave it out to use the default site.
+
+Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,theme-builder,seo,transfer,wordpress`.
+
+| Tool | Toolset | Reads or writes |
+|---|---|---|
+| [`divi_sites`](#divi_sites) | always | Read |
+| [`divi_page_list`](#divi_page_list) | pages | Read |
+| [`divi_page_get`](#divi_page_get) | pages | Read |
+| [`divi_page_find`](#divi_page_find) | pages | Read |
+| [`divi_page_edit`](#divi_page_edit) | pages | Write |
+| [`divi_page_write`](#divi_page_write) | pages | Write |
+| [`divi_page_create`](#divi_page_create) | pages | Write |
+| [`divi_snapshots`](#divi_snapshots) | pages | Read, restore |
+| [`divi_design_get`](#divi_design_get) | design | Read |
+| [`divi_design_set`](#divi_design_set) | design | Write |
+| [`divi_presets`](#divi_presets) | design | Read, write |
+| [`divi_cache_flush`](#divi_cache_flush) | design | Write |
+| [`divi_theme_builder`](#divi_theme_builder) | theme-builder | Read, write |
+| [`divi_seo`](#divi_seo) | seo | Read, write |
+| [`divi_transfer`](#divi_transfer) | transfer (2+ sites) | Write |
+| [`wp_site`](#wp_site) | wordpress | Read, write |
+| [`wp_content`](#wp_content) | wordpress | Read, write, trash |
+| [`wp_terms`](#wp_terms) | wordpress | Read, write |
+| [`wp_media`](#wp_media) | wordpress | Read, upload |
+| [`wp_menus`](#wp_menus) | wordpress | Read, write |
+
+## The edit loop
+
+1. **Read before you write.** `divi_page_get` with the outline first, then `view: "node"` for one block.
+2. **Edit narrowly.** `divi_page_edit` with the `checksum` from that read.
+3. **Dry-run anything big** with `dry_run: true`, then apply.
+4. **Undo is always there.** `divi_snapshots` lists and restores.
+
+## divi_sites
+
+Lists configured sites and checks each one's plugin, WordPress and Divi versions. No parameters. Run it first to confirm the connection.
+
+## divi_page_list
+
+Lists pages, posts, Divi projects or Theme Builder layouts. Returns id, title, status and whether Divi 5 built it. 50 per page.
+
+| Param | Values |
+|---|---|
+| `type` | `page`, `post`, `project`, `et_header_layout`, `et_body_layout`, `et_footer_layout`, `et_pb_layout` |
+| `search` | Text to match |
+| `status` | `any`, `publish`, `draft`, `private`, `pending`, `future` |
+| `page` | Result page, from 1 |
+
+## divi_page_get
+
+Reads one page. Always returns the `checksum` that edits must pass back.
+
+| Param | Values |
+|---|---|
+| `id` | Post id (required) |
+| `view` | `outline` (default), `node`, `markup`, `rendered`, `validate` |
+| `path` | Block path for `node`, or the subtree root for `outline` |
+| `depth` | Outline depth limit |
+
+| View | Returns |
+|---|---|
+| `outline` | One line per block with its path |
+| `node` | One block's full attrs and markup |
+| `markup` | The whole page's block markup |
+| `rendered` | The visible text Divi renders, to check that a module did not render empty |
+| `validate` | Structure errors and warnings against Divi's module catalog |
+
+Paths are dot-separated child indexes over named blocks, for example `0.0.0.0.1`.
+
+## divi_page_find
+
+Finds blocks and returns their paths plus the page checksum.
+
+| Param | Values |
+|---|---|
+| `id` | Post id (required) |
+| `module` | Module name, such as `text` or `button` |
+| `label` | Admin label |
+| `text` | Visible text |
+
+## divi_page_edit
+
+Edits a page with ordered operations. Each op's paths resolve against the state the previous op left.
+
+| Param | Values |
+|---|---|
+| `id` | Post id (required) |
+| `checksum` | From your last read (required). The edit is refused if the page changed. |
+| `ops` | One or more operations (below) |
+| `dry_run` | `true` returns the log, validation result and byte counts without saving |
+| `reason` | Short note saved with the snapshot |
+
+| Op | Fields | Does |
+|---|---|---|
+| `set_attrs` | `path`, `patch` | JSON Merge Patch on the block's attrs. Nested objects merge; `null` deletes a key. |
+| `insert` | `parent`, `index`, `markup` | Inserts new block markup. `""` is the document root; omit `index` to append. |
+| `replace` | `path`, `markup` | Replaces one block. |
+| `remove` | `path` | Removes one block. |
+| `move` | `path`, `parent`, `index` | Moves a block to a new parent. |
+
+An edit that would add structure errors is refused before anything is saved. If the result is identical to the current page, nothing is written.
+
+## divi_page_write
+
+Replaces a page's whole Divi markup. Prefer `divi_page_edit` for partial changes. Takes `id`, `checksum`, `markup` and an optional `reason`. Validated and snapshotted like every other write.
+
+## divi_page_create
+
+Creates a page from Divi block markup, or duplicates an existing one.
+
+| Param | Values |
+|---|---|
+| `title` | Required with `markup`. With `from_id` it defaults to "&lt;source&gt; (copy)". |
+| `markup` | Divi block markup. The `divi/placeholder` wrapper is added if missing. |
+| `from_id` | Duplicate this page, post or project instead: a byte-for-byte copy with its template, featured image and terms. SEO fields are not copied. |
+| `type` | `page` (default), `post`, `project` |
+| `status` | `draft` (default), `publish`, `private`, `pending` |
+
+New pages use the `default` template, so the Theme Builder header and footer show.
+
+## divi_snapshots
+
+Lists a page's automatic snapshots, or restores one.
+
+| Param | Values |
+|---|---|
+| `id` | Page id, or `0` for site-wide design snapshots |
+| `restore` | Snapshot id to restore |
+| `checksum` | The page's current checksum. Required to restore a content snapshot. |
+
+Snapshots have a kind: `content` for page edits, `meta` for SEO changes, `design` for site-wide colors, variables and presets. SEO and design restores need no checksum. A restore is snapshotted too, so it can be undone.
+
+## divi_design_get
+
+Reads the design system: global colors (`gcid-*`), design variables (`gvid-*`) and presets. `section` is `all` (default), `colors`, `variables` or `presets`. Use the returned tokens in markup instead of hard-coded values.
+
+## divi_design_set
+
+Changes global colors and design variables through Divi's own API. Takes a site-wide snapshot first. See [Design system](/docs/design-system).
+
+| Param | Values |
+|---|---|
+| `colors` | Map of `gcid-*` id to `{ color, label?, status? }`, or `null` to delete a custom color |
+| `variables` | Map of type (`numbers`, `strings`, `images`, `links`, `colors`, `fonts`, `gradients`) to a map of id to `{ value, label? }`, or `null` to archive |
+| `reason` | Note saved with the snapshot |
+
+Each call rebuilds Divi's CSS for the whole site, so batch changes into one call.
+
+## divi_presets
+
+Divi presets (reusable module styles).
+
+| `action` | Does |
+|---|---|
+| `list` | Presets per module. `module` filters to one, such as `divi/button`. |
+| `import` | Adds `presets` through Divi's import path. Divi dedupes and may remap ids; the mapping is returned. |
+| `update` | Patches one preset: `module`, `id`, plus `attrs` (merge patch), `label`, `make_default`, and `kind` (`module` or `group`). |
+
+Every write snapshots colors, variables and presets together. Undo with `divi_snapshots id=0`. A module uses a preset through `"modulePreset": ["<id>"]`.
+
+## divi_cache_flush
+
+Clears Divi's generated CSS, and known page-cache plugins, for one page (`id`), or site-wide when `id` is omitted. Site-wide needs an admin.
+
+## divi_theme_builder
+
+Lists and saves Theme Builder templates. See [Theme Builder](/docs/theme-builder).
+
+| Param | Values |
+|---|---|
+| `action` | `list` or `save` |
+| `template_id` | Update this template |
+| `default` | `true` targets the site-wide Default Website Template |
+| `title` | Template title |
+| `use_on`, `exclude_from` | Conditions such as `homepage`, `singular:post_type:page:all`, `singular:post_type:page:id:12`, `archive:taxonomy:category:all`, `404` |
+| `header`, `body`, `footer` | Each takes new `markup`, an existing `layout_id` (`0` removes it), `title`, or `enabled: false` |
+
+## divi_seo
+
+SEO fields for whichever SEO plugin is active. See [SEO](/docs/seo).
+
+| `action` | Does |
+|---|---|
+| `get` | Reads `id`, or up to 50 `ids` |
+| `set` | Changes one page: `id` plus `fields` |
+| `plan` | For several pages: `items` (up to 50 of `{ id, fields }`). Returns current vs new values, hints and a `plan_hash`. |
+| `apply` | The same `items` plus `plan_hash`. Refused if anything changed since the plan. |
+
+Fields: `title`, `description`, `focus_keyword`, `canonical`, `noindex`. `""` clears a field.
+
+## divi_transfer
+
+Copies a page or a Theme Builder area from one configured site to another. Only loads when two or more sites are configured. See [Transfer](/docs/transfer).
+
+| Param | Values |
+|---|---|
+| `action` | `plan` or `apply` |
+| `from_site`, `from_id` | Source site and post or layout id |
+| `to_site` | Target site |
+| `as` | `page`, `header`, `body` or `footer` |
+| `title` | Title on the target |
+| `template_id` | Target Theme Builder template; the default template when omitted |
+| `plan_hash` | From `plan`; required for `apply` |
+| `on_conflict` | `keep_target` (default) or `use_source` |
+| `drop_missing_presets` | `true` removes references to presets the target lacks instead of importing them |
+
+## WordPress tools
+
+The `wordpress` toolset covers the everyday jobs around a Divi site through core WordPress REST. These five tools need no extra plugin code. We built them because WordPress ships the Abilities API but no MCP adapter, so an agent working on a Divi site had no way to rename a page, fix a menu or upload an image.
+
+Divi layouts stay with the `divi_page_*` tools, which validate and snapshot every change. The WordPress tools do not take snapshots.
+
+### wp_site
+
+| `action` | Does |
+|---|---|
+| `info` | Site name, tagline, URL, timezone, WordPress features, and the user you are connected as |
+| `settings` | Reading settings: title, tagline, homepage, posts page |
+| `settings_set` | Changes those settings (`settings`). Needs an administrator. |
+
+### wp_content
+
+Posts, pages and any post type exposed through core REST (`type`, default `post`).
+
+| `action` | Does |
+|---|---|
+| `list` | Filter by `search`, `status`, `category`; paged |
+| `get` | One item. Divi layout content is not returned; you are pointed to `divi_page_get`. |
+| `create`, `update` | `fields`: title, status, slug, excerpt, content, parent, menu_order, featured_media, categories, tags, date, comment_status, template |
+| `trash` | Moves the item to the trash |
+
+Content that holds Divi layout markup is refused here, both when you send it and when the existing page is a Divi layout. Use `divi_page_create`, `divi_page_write` or `divi_page_edit` for those. `trash` only moves items to the trash; nothing is permanently deleted.
+
+### wp_terms
+
+Categories, tags and other taxonomies. `list` (with `search`), `create`, `update`. Fields: name, slug, description, parent.
+
+### wp_media
+
+| `action` | Does |
+|---|---|
+| `list` | Filter by `search` and `media_type` (`image`, `video`, `audio`, `application`) |
+| `get` | One item with its URL, size and alt text |
+| `upload` | From an `https://` URL or an absolute local file path. Returns the id and URL for a Divi image module or `featured_media`. |
+| `update` | Alt text, title, caption |
+
+Local uploads accept media files only: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.avif`, `.svg`, `.pdf`, `.mp4`, `.mp3`. Hidden files are refused, so a page's text cannot talk an agent into uploading something else from your disk. Uploads are capped at 64 MB.
+
+### wp_menus
+
+Classic navigation menus, the kind Divi headers use.
+
+| `action` | Does |
+|---|---|
+| `list` | Menus and theme locations |
+| `items` | One menu's items in order |
+| `create` | A new menu, optionally assigned to theme `locations` |
+| `add_item`, `update_item` | Link a page, post, category or other object (`object`, `object_id`), or a custom link (`url` plus `title`). `parent` makes a submenu item; `target: "_blank"` opens in a new tab. |
+| `remove_item` | Removes one menu item. This one is permanent. |
+
+## divi_setup
+
+Only appears when no site is configured. It prints the [setup steps](/docs/getting-started#connect-your-site) for the AI to show you.

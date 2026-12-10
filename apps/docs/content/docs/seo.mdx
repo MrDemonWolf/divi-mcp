@@ -1,0 +1,48 @@
+---
+title: SEO
+description: Title, description, focus keyword, canonical and noindex for Rank Math, Yoast SEO, The SEO Framework or SEOPress.
+---
+
+`divi_seo` reads and writes SEO fields through whichever SEO plugin is active. The plugin is detected by what is loaded, not by version.
+
+| Plugin | Supported |
+|---|---|
+| Rank Math | Yes |
+| Yoast SEO | Yes (its indexable is rebuilt after a write) |
+| The SEO Framework | Yes |
+| SEOPress | Yes |
+
+Fields: `title`, `description`, `focus_keyword`, `canonical`, `noindex`. Pass only the fields you want to change; `""` clears a field.
+
+## One page
+
+```json
+{ "action": "set", "id": 42, "fields": { "title": "Pricing", "description": "Plans and prices for every team size." } }
+```
+
+The result includes the previous values and hints.
+
+## Several pages: plan, then apply
+
+Bulk changes are two steps, so you can review the diff first.
+
+1. `plan` with up to 50 `items` (`{ id, fields }`). It returns current vs new values per field, hints, and a `plan_hash`.
+2. `apply` with the same `items` and that `plan_hash`.
+
+`apply` recomputes the plan. If any touched field changed in between, or the items differ, it is refused. Pages with no change are skipped.
+
+## Hints
+
+Hints are advice only. They flag a title over 60 characters, a description outside 70 to 160 characters, `noindex`, a canonical that is not a full `https://` URL, and a title identical to the description.
+
+## Undo
+
+Every SEO change snapshots the SEO plugin's raw fields first (`meta` snapshots). Restore one with `divi_snapshots`; no checksum is needed.
+
+## Permissions
+
+Title, description and focus keyword need `edit_post` for that page. Canonical and noindex also need the SEO plugin's advanced permission, or `edit_others_posts`.
+
+<Callout type="warn" title="Rank Math">
+Rank Math prints nothing in `<head>` until its setup wizard is completed or skipped.
+</Callout>

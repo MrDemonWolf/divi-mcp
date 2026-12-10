@@ -1,0 +1,21 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "getting-started",
+    "---Using divi-mcp---",
+    "tools",
+    "safety",
+    "theme-builder",
+    "design-system",
+    "seo",
+    "transfer",
+    "---Project---",
+    "comparison",
+    "security",
+    "development",
+    "faq",
+    "changelog",
+    "license"
+  ]
+}

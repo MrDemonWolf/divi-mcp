@@ -6,12 +6,18 @@ updates:
       interval: 'weekly'
     commit-message:
       prefix: 'chore(ci)'
-  - package-ecosystem: 'npm'
+  - package-ecosystem: 'bun'
     directory: '/'
     schedule:
       interval: 'weekly'
     commit-message:
       prefix: 'chore(deps)'
+  - package-ecosystem: 'bun'
+    directory: '/apps/docs'
+    schedule:
+      interval: 'weekly'
+    commit-message:
+      prefix: 'chore(docs)'
   - package-ecosystem: 'composer'
     directory: '/apps/mcp-bridge-for-divi'
     schedule:

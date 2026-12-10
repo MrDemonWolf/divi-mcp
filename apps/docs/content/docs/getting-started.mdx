@@ -1,0 +1,133 @@
+---
+title: Getting started
+description: Install the WordPress plugin, install the AI side, and connect your site.
+---
+
+You need:
+
+- A WordPress site (6.5 or later, PHP 8.0 or later) running Divi 5.
+- An admin or editor account on that site.
+- Node.js 20 or later on your computer (the AI plugins run the server with `node`).
+- Claude Code, Codex or Gemini CLI.
+
+<Steps>
+<Step>
+
+## Install the WordPress plugin
+
+1. Download `mcp-bridge-for-divi-<version>.zip` from the [latest release](https://github.com/MrDemonWolf/divi-mcp/releases/latest).
+2. In WP Admin, go to **Plugins → Add New → Upload Plugin**, choose the zip, and install it.
+3. Activate **MCP Bridge for Divi**.
+
+The plugin adds REST routes under `mdw-divi-mcp/v1`. It has no settings screen.
+
+Later versions show up on the **Plugins** screen like any other plugin, and install with one click. See [Updates](#updates).
+
+</Step>
+<Step>
+
+## Create an Application Password
+
+In WP Admin, go to **Users → Profile**, scroll to **Application Passwords**, give it a name such as `divi-mcp`, and create it. Copy the password. WordPress shows it once.
+
+The user's role decides what the AI can do. See [Permissions](/docs/safety#permissions).
+
+</Step>
+<Step>
+
+## Install the AI side
+
+<Tabs items={['Claude Code', 'Codex', 'Gemini CLI']}>
+<Tab value="Claude Code">
+
+```bash
+claude plugin marketplace add MrDemonWolf/agent-den
+claude plugin install divi-mcp@mrdemonwolf
+```
+
+</Tab>
+<Tab value="Codex">
+
+```bash
+codex plugin marketplace add MrDemonWolf/agent-den
+codex plugin add divi-mcp@mrdemonwolf
+```
+
+</Tab>
+<Tab value="Gemini CLI">
+
+```bash
+gemini extensions install https://github.com/MrDemonWolf/divi-mcp
+```
+
+</Tab>
+</Tabs>
+
+All three run the same bundled server and read the same site config.
+
+</Step>
+<Step>
+
+## Connect your site
+
+Save the Application Password in the macOS Keychain:
+
+```bash
+security add-generic-password -a "$USER" -s divi-mcp-mysite -w
+```
+
+Then list the site in `~/.config/divi-mcp/sites.json`:
+
+```json title="~/.config/divi-mcp/sites.json"
+{ "default": "mysite", "sites": { "mysite": { "url": "https://example.com", "user": "you",
+  "appPasswordCommand": ["security", "find-generic-password", "-s", "divi-mcp-mysite", "-w"] } } }
+```
+
+Restart your AI app. Ask it to run `divi_sites`: it should list your site with its plugin, WordPress and Divi versions.
+
+This works in Claude Code, Codex and Gemini CLI. Add more sites under `sites`; tools take a `site` name.
+
+</Step>
+</Steps>
+
+Until a site is set up, the server offers a single tool, `divi_setup`, that prints these steps.
+
+<Callout title="A simpler setup is coming">
+Connecting a site today means an Application Password, a Keychain entry and a JSON file. We are working on a simpler "Connect an AI" flow.
+</Callout>
+
+## Other ways to give the password
+
+| Option | Where | Notes |
+|---|---|---|
+| `appPasswordCommand` | `sites.json` | Recommended. An argv run without a shell; its output is the password. |
+| `appPasswordEnv` | `sites.json` | Name of an environment variable. Codex does not forward arbitrary env vars to MCP servers, so this fails there. |
+| `appPassword` | `sites.json` | The password in plain text. Avoid it. |
+| Install-time prompt | Claude Code only | One site. Claude Code asks for the URL, username and password and keeps the password in your keychain. |
+| `DIVI_MCP_URL`, `DIVI_MCP_USER`, `DIVI_MCP_APP_PASSWORD` | Environment | One site, named `env`. |
+
+Set `DIVI_MCP_CONFIG` to read the site list from a different file.
+
+## HTTPS
+
+Application Passwords must not travel over plain http. divi-mcp refuses plain `http://` unless the site's host resolves only to your own computer (a loopback address such as `127.0.0.1`). A LocalWP `.local` site that points at your computer works. A `.local` name that points at another device on your network is refused, because that device would see the password.
+
+To allow plain http to another host anyway, set `"allowInsecure": true` on that site (or `DIVI_MCP_ALLOW_INSECURE=1` for the env site).
+
+## Updates
+
+The plugin updates itself from GitHub Releases. Its `Update URI` header points to `github.com/MrDemonWolf/divi-mcp`, so WordPress asks GitHub for new versions.
+
+- New releases appear on the Plugins screen and install with one click.
+- Only the release zip served from `github.com` is accepted.
+- Drafts and prereleases are ignored.
+- The check is cached for 12 hours.
+- It never updates on its own unless you turn on auto-updates for the plugin.
+
+## Toolsets
+
+`DIVI_MCP_TOOLSETS` picks which tool groups load. The default is `pages,design,theme-builder,seo,transfer,wordpress`. `divi_sites` always loads. The transfer tool only appears when two or more sites are configured.
+
+## First edit
+
+A good first prompt: "Show me the outline of my homepage in Divi." The AI calls `divi_page_list` and `divi_page_get`, then you can ask for a change. See [Tools](/docs/tools) for the full loop.
