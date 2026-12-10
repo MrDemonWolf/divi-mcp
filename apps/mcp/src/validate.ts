@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Structure checks against Divi's own module catalog (served by the plugin's
  * /schema route from ModuleRegistration). Divi has no server-side validator:

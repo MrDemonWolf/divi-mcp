@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { type Config, loadConfig, setupGuide } from './config.js';

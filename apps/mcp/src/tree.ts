@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Path-addressed view of a parsed Divi page, plus the edit operations the
  * `divi_page_edit` tool applies.

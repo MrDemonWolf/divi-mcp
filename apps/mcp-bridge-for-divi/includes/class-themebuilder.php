@@ -7,6 +7,8 @@
  * et_body_layout, et_footer_layout) via the guarded write path in Rest.
  *
  * @package MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;

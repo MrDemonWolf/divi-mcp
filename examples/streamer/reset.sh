@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 MrDemonWolf, Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Reset a WordPress Studio test site to an empty Divi site, ready for build.mjs.
 # Wipes all posts, pages, Theme Builder layouts and uploads; keeps users,
 # plugins, theme and options. NEVER point this at a real site.

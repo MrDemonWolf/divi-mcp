@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Real-time screenshot through Chrome DevTools (the --screenshot flag can skip decoding large lazy images).
 //   node examples/streamer/screenshot.mjs <url> <out.png> [width] [mobile]
 import { spawn } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';

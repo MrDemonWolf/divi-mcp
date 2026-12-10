@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 MrDemonWolf, Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build the installable WordPress plugin zip with runtime files only.
 #   scripts/build-plugin-zip.sh            -> dist/mcp-bridge-for-divi-<version>.zip
 set -euo pipefail

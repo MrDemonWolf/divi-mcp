@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test } from 'bun:test';
 import { BlockParseError, ensurePlaceholder, parse, serialize, serializeAttrs } from '../src/blocks';
 import { applyOps, find, mergePatch, outline, resolve } from '../src/tree';

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 MrDemonWolf, Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Local WordPress + Divi for testing. Divi is not committed: it is unzipped
 # from $DIVI_ZIP (default ~/Downloads/Divi.zip) into .local/.
 #   scripts/dev-wp.sh up     start, activate Divi + plugin, write .local/sites.json

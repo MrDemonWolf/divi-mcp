@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 import type { Block } from '../blocks.js';
 import type { WpClient } from '../client.js';
 import { formatIssues, type Issue, newErrors, validate } from '../validate.js';

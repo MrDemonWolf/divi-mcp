@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Copy a page or a Theme Builder header/body/footer from one configured site
  * to another, carrying the design tokens and images it depends on.

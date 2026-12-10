@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Cross-site transfer e2e. Needs two configured sites with the plugin active:
 //   DIVI_MCP_CONFIG=<file with two sites> FROM=<site> TO=<site> node scripts/e2e-transfer.mjs
 // Creates a token-using page on FROM, transfers it (and FROM's default header)

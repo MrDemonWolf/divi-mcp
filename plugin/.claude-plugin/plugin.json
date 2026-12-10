@@ -2,20 +2,46 @@
   "name": "divi-mcp",
   "version": "0.5.0",
   "description": "Edit Divi 5 WordPress pages as a tree, with version-checked writes and automatic snapshots.",
-  "author": { "name": "MrDemonWolf, Inc.", "url": "https://mrdemonwolf.com" },
+  "author": {
+    "name": "MrDemonWolf, Inc.",
+    "url": "https://mrdemonwolf.com"
+  },
   "homepage": "https://github.com/MrDemonWolf/divi-mcp",
   "repository": "https://github.com/MrDemonWolf/divi-mcp",
-  "license": "MIT",
-  "keywords": ["divi", "wordpress", "mcp", "page-builder"],
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "divi",
+    "wordpress",
+    "mcp",
+    "page-builder"
+  ],
   "userConfig": {
-    "site_url": { "type": "string", "title": "WordPress site URL", "description": "Optional for one site, e.g. https://example.com. Leave empty to use ~/.config/divi-mcp/sites.json for several sites.", "required": false },
-    "wp_user": { "type": "string", "title": "WordPress username", "description": "The user who owns the Application Password.", "required": false },
-    "app_password": { "type": "string", "title": "Application Password", "description": "WP Admin → Users → Profile → Application Passwords.", "required": false, "sensitive": true }
+    "site_url": {
+      "type": "string",
+      "title": "WordPress site URL",
+      "description": "Optional for one site, e.g. https://example.com. Leave empty to use ~/.config/divi-mcp/sites.json for several sites.",
+      "required": false
+    },
+    "wp_user": {
+      "type": "string",
+      "title": "WordPress username",
+      "description": "The user who owns the Application Password.",
+      "required": false
+    },
+    "app_password": {
+      "type": "string",
+      "title": "Application Password",
+      "description": "WP Admin \u2192 Users \u2192 Profile \u2192 Application Passwords.",
+      "required": false,
+      "sensitive": true
+    }
   },
   "mcpServers": {
     "divi": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.mjs"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/index.mjs"
+      ],
       "env": {
         "DIVI_MCP_URL": "${user_config.site_url}",
         "DIVI_MCP_USER": "${user_config.wp_user}",

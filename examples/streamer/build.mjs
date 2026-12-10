@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Builds the MrDemonWolf streamer site through divi-mcp's MCP tools only — the
 // same calls an AI agent makes. Run after reset.sh (see README.md).
 //   MASCOT_URL=... node examples/streamer/build.mjs

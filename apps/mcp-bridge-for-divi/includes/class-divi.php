@@ -1,6 +1,10 @@
 <?php
 /**
  * Everything that touches Divi goes through here, using Divi's own APIs.
+ *
+ * @package   MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;

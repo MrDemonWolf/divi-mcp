@@ -5,6 +5,8 @@
  * to the site. Application Passwords are the user's to revoke (Users → Profile).
  *
  * @package MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;

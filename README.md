@@ -62,4 +62,4 @@ See `docs/design.md` for the architecture and roadmap.
 
 ## License
 
-MCP server: MIT. WordPress plugin: GPL-3.0-or-later. Both © MrDemonWolf, Inc. The MrDemonWolf logo and mascot artwork are © Nathanial Henniges, all rights reserved, and are not covered by either license.
+GPL-3.0-or-later. Copyright © 2026 MrDemonWolf, Inc. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Brand artwork (the divi-mcp logo and the MrDemonWolf mascot) is not covered by the GPL; all rights reserved.

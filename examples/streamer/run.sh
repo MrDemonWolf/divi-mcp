@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 MrDemonWolf, Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Reset the Studio test site, rebuild the streamer site through divi-mcp, and
 # screenshot it.   examples/streamer/run.sh ~/Sites/divi-mcp-test http://divi-mcp-test.local
 set -euo pipefail

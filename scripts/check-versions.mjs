@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Every place that states the release version must agree. Optional arg: the
 // expected version (e.g. from a git tag "v0.4.0").
 import { readFileSync } from 'node:fs';

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** REST client for the MCP Bridge for Divi plugin (namespace mdw-divi-mcp/v1). */
 import { lookup } from 'node:dns/promises';
 import type { SiteConfig } from './config.js';

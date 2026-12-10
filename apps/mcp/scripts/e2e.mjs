@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Copyright (C) 2026 MrDemonWolf, Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
 // End-to-end check: drives the built MCP server over stdio against a live site
 // (normally the local wp-env from scripts/dev-wp.sh). Creates one draft page.
 //   DIVI_MCP_CONFIG=.local/sites.json node apps/mcp/scripts/e2e.mjs

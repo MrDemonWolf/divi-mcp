@@ -4,6 +4,10 @@
  *
  * Stored as a private post type (queryable, never autoloaded). The content goes
  * in post meta, not post_content, so KSES never touches the saved bytes.
+ *
+ * @package   MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;

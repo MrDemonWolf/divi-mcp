@@ -8,7 +8,7 @@ in `docs/design.md`.
 
 | Path | What |
 |---|---|
-| `apps/mcp/` | MCP server (`@mrdemonwolf/divi-mcp`, MIT). Parsing and tree edits live here. |
+| `apps/mcp/` | MCP server (`@mrdemonwolf/divi-mcp`). Parsing and tree edits live here. |
 | `apps/mcp-bridge-for-divi/` | WordPress plugin (GPL-3.0-or-later, © MrDemonWolf, Inc.; wordpress.org-style `readme.txt`). The folder name is the plugin slug — don't rename it. |
 | `plugin/` | Agent plugin for Claude Code and Codex (`.claude-plugin/plugin.json`, portable `plugin.json` + `mcp.json`). Listed in the `MrDemonWolf/agent-den` marketplace. |
 | `plugin/server/index.mjs` | **Generated** single-file bundle of `apps/mcp`. Never edit; run `bun run bundle`. Committed so plugin installs need no build. |
@@ -34,6 +34,13 @@ node scripts/check-versions.mjs   # every version string agrees
 Run `bun run check`, `composer check` (plugin), `bun run e2e` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
 A version bump touches `apps/mcp/package.json`, `src/index.ts` VERSION, both plugin manifests, `gemini-extension.json`, and the two agent-den marketplace entries.
 Unit tests don't prove Divi behaviour; only the e2e run does.
+
+## License
+
+The whole repository is GPL-3.0-or-later, Copyright (C) 2026 MrDemonWolf, Inc.
+(`LICENSE`, `NOTICE`). Every new source file starts with the copyright line and
+`SPDX-License-Identifier: GPL-3.0-or-later` (PHP: `@copyright` / `@license` in
+the file docblock). Brand art is excluded from the GPL (see `NOTICE`).
 
 ## Rules
 

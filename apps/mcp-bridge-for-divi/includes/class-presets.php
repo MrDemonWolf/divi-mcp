@@ -7,6 +7,8 @@
  * Every write takes the site-wide design snapshot (colors, variables, presets).
  *
  * @package MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;

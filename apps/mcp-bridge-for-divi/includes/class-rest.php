@@ -6,6 +6,10 @@
  * routes check edit_post for that post. Writes are checksum-guarded,
  * serialized with a MySQL named lock, snapshotted, verified by read-back, and
  * reverted when the stored bytes differ from what was sent.
+ *
+ * @package   MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;

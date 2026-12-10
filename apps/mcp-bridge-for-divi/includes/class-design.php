@@ -5,6 +5,8 @@
  * Every write takes a site-wide "design" snapshot first.
  *
  * @package MrDemonWolf\DiviMcp
+ * @copyright 2026 MrDemonWolf, Inc.
+ * @license   GPL-3.0-or-later
  */
 
 namespace MrDemonWolf\DiviMcp;
