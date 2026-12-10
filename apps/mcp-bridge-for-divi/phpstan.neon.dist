@@ -21,3 +21,4 @@ parameters:
               - includes/class-schema.php
               - includes/class-divi.php
               - includes/class-design.php
+              - includes/class-presets.php

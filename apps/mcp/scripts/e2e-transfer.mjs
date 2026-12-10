@@ -41,16 +41,21 @@ const markup = `<!-- wp:divi/section {"builderVersion":"5.18.2"} -->
 <!-- wp:divi/row {"builderVersion":"5.18.2"} -->
 <!-- wp:divi/column {"builderVersion":"5.18.2"} -->
 <!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\\u003cp\\u003eTransfer ${stamp}\\u003c/p\\u003e"}},"decoration":{"bodyFont":{"body":{"font":{"desktop":{"value":{"color":"${token}"}}}}}}},"builderVersion":"5.18.2"} /-->
+<!-- wp:divi/button {"modulePreset":["PRESET_ID"],"button":{"innerContent":{"desktop":{"value":{"text":"Preset button","linkUrl":"#"}}}},"builderVersion":"5.18.2"} /-->
 <!-- wp:divi/image {"image":{"innerContent":{"desktop":{"value":{"src":"${imgUrl}","alt":"x"}}}},"builderVersion":"5.18.2"} /-->
 <!-- /wp:divi/column -->
 <!-- /wp:divi/row -->
 <!-- /wp:divi/section -->`;
-const srcPage = await call('divi_page_create', { site: FROM, title: `Transfer ${stamp}`, markup, status: 'publish' });
+const presetId = `xfer${stamp}`;
+const pimp = await call('divi_presets', { site: FROM, action: 'import', reason: 'e2e transfer', presets: { module: { 'divi/button': { items: { [presetId]: { id: presetId, name: `xfer ${stamp}`, moduleName: 'divi/button', version: '5.18.2', type: 'module', attrs: { button: { decoration: { background: { desktop: { value: { color: '#7A3EE6' } } } } } } } } } } } });
+const realPreset = pimp.json?.preset_id_mappings?.module?.[presetId] ?? presetId;
+const srcPage = await call('divi_page_create', { site: FROM, title: `Transfer ${stamp}`, markup: markup.replace('PRESET_ID', realPreset), status: 'publish' });
 ok(!srcPage.error && srcPage.json?.id, `source page #${srcPage.json?.id}${existingImg ? '' : ' (no media on source; image check is skipped)'}`);
 
 const plan = await call('divi_transfer', { action: 'plan', from_site: FROM, from_id: srcPage.json.id, to_site: TO, as: 'page' });
 const row = (kind, id) => plan.json?.rows?.find((r) => r.kind === kind && (id ? r.id === id : true));
 ok(!plan.error && row('color', colorId)?.status === 'missing', 'plan: the color is missing on the target');
+ok(row('preset', realPreset)?.status === 'missing', 'plan: the preset is missing on the target and will be imported');
 if (existingImg) ok(row('image')?.status === 'missing', 'plan: the source-hosted image will be copied');
 
 const bad = await call('divi_transfer', { action: 'apply', from_site: FROM, from_id: srcPage.json.id, to_site: TO, as: 'page', plan_hash: 'stale' });
@@ -62,6 +67,9 @@ const toDesign = (await call('divi_design_get', { site: TO })).json;
 ok(toDesign.colors[colorId]?.color === '#7A3EE6', 'the color now exists on the target with the source value');
 const target = (await call('divi_page_get', { site: TO, id: apply.json.created.id, view: 'markup' })).text;
 ok(target.includes(colorId), 'the target page still references the color token');
+const targetPresetId = apply.json?.preset_mappings?.[realPreset] ?? realPreset;
+const toPresets = (await call('divi_presets', { site: TO, action: 'list', module: 'divi/button' })).json;
+ok(toPresets?.module?.['divi/button']?.some((p) => p.id === targetPresetId) && target.includes(targetPresetId), `the preset was imported on the target and the page uses it (${targetPresetId})`);
 if (existingImg) {
   const newUrl = Object.values(apply.json.images ?? {})[0];
   ok(newUrl && newUrl.startsWith(urlOf(TO)) && target.includes(newUrl) && !target.includes(imgUrl), 'the image was copied to the target and its URL rewritten');

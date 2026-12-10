@@ -165,6 +165,20 @@ const inkOk = !!designBefore.json?.colors?.['gcid-e2e-ink'] === !!designRestored
 ok(!designUndo.error && inkOk && gapOk, 'design undo (divi_snapshots id=0) puts colors and variables back (new variables are archived; Divi never drops ids)');
 ok(JSON.stringify(Object.keys(designRestored.json?.colors ?? {}).sort()) === JSON.stringify(Object.keys(designBefore.json?.colors ?? {}).sort()), 'design undo leaves the original color set');
 
+// --- Presets through Divi's GlobalPreset API ---
+const pid = `e2e${Date.now().toString(36)}`;
+const pimp = await call('divi_presets', { action: 'import', reason: 'e2e', presets: { module: { 'divi/button': { items: { [pid]: { id: pid, name: 'e2e primary', moduleName: 'divi/button', version: '5.18.2', type: 'module', attrs: { button: { decoration: { background: { desktop: { value: { color: '#3AAEE3' } } } } } } } } } } } });
+const plist = await call('divi_presets', { action: 'list', module: 'divi/button' });
+const realId = pimp.json?.preset_id_mappings?.module?.[pid] ?? pid;
+ok(!pimp.error && plist.json?.module?.['divi/button']?.some((p) => p.id === realId && p.name === 'e2e primary'), 'preset imported through Divi and listed');
+const pupd = await call('divi_presets', { action: 'update', module: 'divi/button', id: realId, label: 'e2e primary (edited)', attrs: { button: { decoration: { border: { desktop: { value: { radius: { topLeft: '8px', topRight: '8px', bottomLeft: '8px', bottomRight: '8px', sync: 'on' } } } } } } } });
+const plist2 = await call('divi_presets', { action: 'list', module: 'divi/button' });
+const edited = plist2.json?.module?.['divi/button']?.find((p) => p.id === realId);
+ok(!pupd.error && edited?.name === 'e2e primary (edited)', 'preset updated (name and attrs)');
+await call('divi_snapshots', { id: 0, restore: pimp.json?.snapshot_id });
+const plist3 = await call('divi_presets', { action: 'list', module: 'divi/button' });
+ok(!(plist3.json?.module?.['divi/button'] ?? []).some((p) => p.id === realId), 'undo of the import removes the preset again');
+
 const design = await call('divi_design_get', { section: 'colors' });
 ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);
 

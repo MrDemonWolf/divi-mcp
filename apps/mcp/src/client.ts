@@ -192,6 +192,18 @@ export class WpClient {
   designSet(body: { colors?: Record<string, unknown>; variables?: Record<string, unknown>; reason?: string }) {
     return this.request<{ snapshot_id: number; colors: unknown; variables: unknown }>('PUT', '/design', body);
   }
+  presets(module?: string) {
+    return this.request<Record<string, Record<string, { id: string; name: string; sets: string[]; isDefault: boolean }[]>>>('GET', '/presets', undefined, { module });
+  }
+  presetsUsed(id: number) {
+    return this.request<Record<string, unknown>>('GET', `/posts/${id}/presets`);
+  }
+  presetsImport(presets: Record<string, unknown>, reason: string) {
+    return this.request<{ snapshot_id: number; preset_id_mappings: { module?: Record<string, string>; group?: Record<string, string> } }>('POST', '/presets/import', { presets, reason });
+  }
+  presetsUpdate(body: { kind: string; name: string; id: string; attrs?: Record<string, unknown>; label?: string; make_default?: boolean; reason?: string }) {
+    return this.request<{ snapshot_id: number; preset: unknown }>('POST', '/presets/update', body);
+  }
   flushCache(postId?: number) {
     return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});
   }

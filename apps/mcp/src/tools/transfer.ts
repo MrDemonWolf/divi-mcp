@@ -83,7 +83,7 @@ export async function planTransfer(src: WpClient, dst: WpClient, fromId: number)
 export function registerTransferTools(server: McpServer, ctx: Ctx): void {
   tool(server, ctx, 'divi_transfer', {
     description:
-      'Copy a page or a Theme Builder header/body/footer from one configured site to another. action=plan lists the colors, variables, presets and images it depends on and whether the target has them (same/conflict/missing) and returns plan_hash. action=apply (same args + plan_hash) creates missing colors and variables on the target, copies images into its media library, rewrites their URLs, then creates the page or sets the area on the target\'s default (or given) Theme Builder template. Conflicting tokens keep the target value unless on_conflict="use_source". Missing presets block the transfer unless drop_missing_presets is true.',
+      'Copy a page or a Theme Builder header/body/footer from one configured site to another. action=plan lists the colors, variables, presets and images it depends on and whether the target has them (same/conflict/missing) and returns plan_hash. action=apply (same args + plan_hash) creates missing colors and variables on the target, copies images into its media library, rewrites their URLs, then creates the page or sets the area on the target\'s default (or given) Theme Builder template. Conflicting tokens keep the target value unless on_conflict="use_source". Presets the target lacks are imported (Divi may remap their ids; references are rewritten) unless drop_missing_presets is true.',
     inputSchema: {
       action: z.enum(['plan', 'apply']),
       from_site: z.string(),
@@ -107,12 +107,11 @@ export function registerTransferTools(server: McpServer, ctx: Ctx): void {
       if (a.action === 'plan') {
         return json({
           source: plan.source, as: a.as, to: dst.site.url, summary, rows: plan.rows, plan_hash: plan.plan_hash,
-          blockers: missingPresets.length && !a.drop_missing_presets ? `${missingPresets.length} preset(s) do not exist on the target; pass drop_missing_presets: true to remove those references.` : null,
+          presets: missingPresets.length ? `${missingPresets.length} preset(s) will be imported into the target (or removed with drop_missing_presets: true).` : null,
         });
       }
 
       if (!a.plan_hash || a.plan_hash !== plan.plan_hash) throw new Error('Refused: the source layout or the target\'s tokens changed since the plan (or plan_hash is missing). Run plan again.');
-      if (missingPresets.length && !a.drop_missing_presets) throw new Error(`Refused: ${missingPresets.length} preset(s) missing on the target. Pass drop_missing_presets: true to remove those references.`);
 
       let markup = plan.markup;
       // 1. Design tokens the target lacks (or should take from the source).
@@ -140,9 +139,16 @@ export function registerTransferTools(server: McpServer, ctx: Ctx): void {
         images[plain] = up.source_url;
         markup = markup.split(r.id).join(r.id.includes('\\/') ? up.source_url.replace(/\//g, '\\/') : up.source_url);
       }
-      // 3. Presets the target lacks: drop the references (explicitly allowed above).
-      if (missingPresets.length) {
+      // 3. Presets the target lacks: carry them through Divi's import path and
+      //    rewrite ids it remapped, or drop the references when asked to.
+      let presetMappings: Record<string, string> = {};
+      if (missingPresets.length && a.drop_missing_presets) {
         for (const p of missingPresets) markup = markup.split(`"${p.id}"`).join('""');
+      } else if (missingPresets.length) {
+        const used = await src.presetsUsed(a.from_id);
+        const res = await dst.presetsImport(used, `transfer from ${src.site.name}`);
+        presetMappings = { ...(res.preset_id_mappings.module ?? {}), ...(res.preset_id_mappings.group ?? {}) };
+        for (const [from, to] of Object.entries(presetMappings)) markup = markup.split(`"${from}"`).join(`"${to}"`);
       }
       // 4. Create on the target through the validated paths.
       const doc = parse(ensurePlaceholder(markup));
@@ -156,7 +162,7 @@ export function registerTransferTools(server: McpServer, ctx: Ctx): void {
           [a.as]: { markup: ensurePlaceholder(markup), title: a.title ?? `${plan.source.title} (from ${src.site.name})` },
         });
       }
-      return json({ applied: true, summary, design_snapshot: designSnapshot, images, created });
+      return json({ applied: true, summary, design_snapshot: designSnapshot, images, preset_mappings: presetMappings, created });
     },
   });
 }

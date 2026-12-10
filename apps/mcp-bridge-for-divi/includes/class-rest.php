@@ -37,6 +37,10 @@ final class Rest {
 		self::route( "/posts/$id/duplicate", WP_REST_Server::CREATABLE, 'duplicate', array( self::class, 'can_duplicate' ) );
 		self::route( "/posts/$id/seo", WP_REST_Server::READABLE, 'seo_get', array( self::class, 'can_edit_post' ) );
 		self::route( "/posts/$id/seo", WP_REST_Server::EDITABLE, 'seo_set', array( self::class, 'can_edit_post' ) );
+		self::route( '/presets', WP_REST_Server::READABLE, 'presets_list', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/presets/import', WP_REST_Server::CREATABLE, 'presets_import', array( Design::class, 'can_manage' ) );
+		self::route( '/presets/update', WP_REST_Server::CREATABLE, 'presets_update', array( Design::class, 'can_manage' ) );
+		self::route( "/posts/$id/presets", WP_REST_Server::READABLE, 'presets_used', array( self::class, 'can_edit_post' ) );
 		self::route( '/schema', WP_REST_Server::READABLE, 'schema', static fn() => current_user_can( 'edit_posts' ) );
 		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
@@ -563,5 +567,42 @@ final class Rest {
 			return new WP_Error( 'mdw_dmcp_bad_design', 'Send colors and/or variables as objects.', array( 'status' => 400 ) );
 		}
 		return Design::write( $colors, $variables, (string) self::param( $r, 'reason', 'design update' ) );
+	}
+
+	/** @return array<string,mixed> */
+	public static function presets_list( WP_REST_Request $r ): array {
+		return Presets::summary( (string) self::param( $r, 'module', '' ) );
+	}
+
+	/** @return array<string,mixed> */
+	public static function presets_used( WP_REST_Request $r ): array {
+		return Presets::used_in( self::raw_content( (int) $r['id'] ) );
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function presets_import( WP_REST_Request $r ) {
+		$presets = $r['presets'];
+		if ( ! is_array( $presets ) || ! $presets ) {
+			return new WP_Error( 'mdw_dmcp_bad_presets', 'Send presets as an object.', array( 'status' => 400 ) );
+		}
+		return Presets::import( $presets, (string) self::param( $r, 'reason', 'preset import' ) );
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function presets_update( WP_REST_Request $r ) {
+		$kind = (string) self::param( $r, 'kind', 'module' );
+		if ( ! in_array( $kind, array( 'module', 'group' ), true ) ) {
+			return new WP_Error( 'mdw_dmcp_bad_presets', 'kind is module or group.', array( 'status' => 400 ) );
+		}
+		$patch = $r['attrs'];
+		return Presets::update(
+			$kind,
+			(string) $r['name'],
+			(string) $r['id'],
+			is_array( $patch ) ? $patch : null,
+			null === $r['label'] ? null : (string) $r['label'],
+			(bool) $r['make_default'],
+			(string) self::param( $r, 'reason', 'preset update' )
+		);
 	}
 }

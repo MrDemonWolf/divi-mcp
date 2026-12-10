@@ -58,6 +58,12 @@ namespace ET\Builder\Packages\GlobalData {
 	class GlobalPreset {
 		/** @return array<string,mixed> */
 		public static function get_data(): array {}
+		/** @return array<string,mixed> */
+		public static function get_data_used_in_content( string $content ): array {}
+		/** @param array<string,mixed> $data @return array<string,mixed> */
+		public static function save_data( array $data, bool $skip_external_cache = false ): array {}
+		/** @param array<string,mixed> $presets @return array<string,mixed> */
+		public static function process_presets_for_import( array $presets, bool $auto_save = true, bool $skip_external_cache = false ): array {}
 	}
 }
 

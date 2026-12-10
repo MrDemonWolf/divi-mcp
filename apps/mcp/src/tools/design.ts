@@ -34,6 +34,32 @@ export function registerDesignTools(server: McpServer, ctx: Ctx): void {
     },
   });
 
+  tool(server, ctx, 'divi_presets', {
+    description:
+      'Divi presets (reusable module styles). action=list shows presets per module (optionally one module). action=import adds presets through Divi\'s import path, shape {"module": {"divi/button": {"items": {"<id>": {"name": "Primary", "moduleName": "divi/button", "attrs": {...same attrs as the module...}}}}}}; Divi dedupes and may remap ids (returned). action=update patches one preset: kind, name (module name), id, attrs (merge patch), label, make_default. Every write snapshots colors, variables and presets; undo with divi_snapshots id=0. Use presets by setting a module\'s "modulePreset": ["<id>"].',
+    inputSchema: {
+      ...siteArg,
+      action: z.enum(['list', 'import', 'update']),
+      module: z.string().optional().describe('Module name, e.g. divi/button (list filter, or update target)'),
+      presets: z.record(z.string(), z.unknown()).optional(),
+      kind: z.enum(['module', 'group']).optional(),
+      id: z.string().optional(),
+      attrs: z.record(z.string(), z.unknown()).optional(),
+      label: z.string().optional(),
+      make_default: z.boolean().optional(),
+      reason: z.string().optional(),
+    },
+    run: async (c, a) => {
+      if (a.action === 'list') return json(await c.presets(a.module));
+      if (a.action === 'import') {
+        if (!a.presets) throw new Error('import needs presets');
+        return json(await c.presetsImport(a.presets, a.reason ?? 'preset import'));
+      }
+      if (!a.module || !a.id) throw new Error('update needs module (the module name) and id');
+      return json(await c.presetsUpdate({ kind: a.kind ?? 'module', name: a.module, id: a.id, attrs: a.attrs, label: a.label, make_default: a.make_default, reason: a.reason }));
+    },
+  });
+
   tool(server, ctx, 'divi_cache_flush', {
     description: 'Clear Divi\'s generated CSS (and known page-cache plugins) for one page, or site-wide when id is omitted (admin only).',
     inputSchema: { ...siteArg, id: z.number().int().optional() },

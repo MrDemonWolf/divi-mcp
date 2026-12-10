@@ -42,6 +42,7 @@ require_once __DIR__ . '/includes/class-themebuilder.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-seo.php';
 require_once __DIR__ . '/includes/class-design.php';
+require_once __DIR__ . '/includes/class-presets.php';
 require_once __DIR__ . '/includes/class-rest.php';
 
 add_action( 'init', array( Snapshots::class, 'register_post_type' ) );

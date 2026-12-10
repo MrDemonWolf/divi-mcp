@@ -37,6 +37,7 @@ final class Design {
 		return array(
 			'colors'    => self::to_array( $gd::get_global_colors() ),
 			'variables' => self::to_array( $gd::get_global_variables() ),
+			'presets'   => Presets::data(),
 		);
 	}
 
@@ -95,7 +96,9 @@ final class Design {
 			$gd::set_global_colors( $new_colors );
 		}
 
-		return array( 'snapshot_id' => $snapshot_id ) + self::current();
+		$now = self::current();
+		unset( $now['presets'] ); // Large; read them with GET /presets.
+		return array( 'snapshot_id' => $snapshot_id ) + $now;
 	}
 
 	/**
@@ -133,7 +136,12 @@ final class Design {
 		if ( isset( $saved['colors'] ) && is_array( $saved['colors'] ) ) {
 			$gd::set_global_colors( $saved['colors'] );
 		}
-		return array( 'snapshot_id' => $undo ) + self::current();
+		if ( isset( $saved['presets'] ) && is_array( $saved['presets'] ) ) {
+			Presets::restore( $saved['presets'] );
+		}
+		$now = self::current();
+		unset( $now['presets'] );
+		return array( 'snapshot_id' => $undo ) + $now;
 	}
 
 	/**
