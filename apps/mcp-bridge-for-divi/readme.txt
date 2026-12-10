@@ -24,6 +24,15 @@ Every write through the bridge:
 
 Snapshots can be listed and restored, and old ones are pruned daily.
 
+= Connect without a local server =
+
+With the MCP Adapter plugin active, the bridge also registers its Divi
+operations as WordPress abilities and serves them as an MCP server at
+/wp-json/mdw-divi-mcp/v1/mcp. AI clients that speak MCP over HTTP can then
+connect to the site directly, signed in with an Application Password. The same
+checksum checks, structure checks and snapshots apply. The MCP Adapter is
+optional: without it, nothing changes.
+
 Divi is a registered trademark of Elegant Themes, Inc. This plugin is not
 affiliated with or endorsed by Elegant Themes.
 
@@ -38,6 +47,28 @@ Updates arrive on the normal Plugins screen. The plugin's Update URI header
 points WordPress at this project's GitHub releases; it checks at most twice a
 day, accepts only the release zip served from github.com, and never
 auto-updates unless you turn that on.
+
+== Frequently Asked Questions ==
+
+= Do I need the MCP Adapter plugin? =
+
+No. The divi-mcp server on your computer talks to the bridge's REST routes and
+does not need it. Install the MCP Adapter (tested with 0.7.2) only if you
+want AI clients to connect to WordPress directly over HTTP.
+
+= How do clients sign in to the HTTP endpoint? =
+
+With a WordPress Application Password, sent as HTTP Basic auth, or as the
+logged-in user. The user needs the edit_posts capability, and each tool checks
+the same permissions as the matching admin action (for example, only users who
+can manage the Theme Builder can change headers and footers). OAuth sign-in
+will come from the MCP Adapter plugin.
+
+= Which tools are available over HTTP? =
+
+Pages (list, read, find, edit, write, create, snapshots), design, presets,
+cache flush, Theme Builder, SEO and the Divi Library. Cross-site transfer and
+plain WordPress tools stay in the local divi-mcp server.
 
 == Changelog ==
 

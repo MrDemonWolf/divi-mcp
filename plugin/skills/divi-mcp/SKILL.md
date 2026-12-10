@@ -1,6 +1,6 @@
 ---
 name: divi-mcp
-description: How to build and edit Divi 5 WordPress pages safely with the divi-mcp tools — reading pages as a tree, making targeted edits, Theme Builder headers and footers, design tokens, SEO, and undo. Use whenever a divi_* tool is available or the user asks to change a Divi site.
+description: How to build and edit Divi 5 WordPress pages safely with the divi-mcp tools — reading pages as a tree, making targeted edits, Theme Builder headers and footers, design tokens, SEO, and undo. Use whenever a divi_* or divi-mcp-* tool is available or the user asks to change a Divi site.
 ---
 
 # Working with Divi through divi-mcp
@@ -53,6 +53,10 @@ Read tokens with `divi_design_get` and use them instead of hard-coded values. `d
 ## Divi Library
 
 `divi_library list` shows saved items. `save` with `id`, `path` and `checksum` stores a page block; `global: true` also swaps that block for a `divi/global-layout` reference, so the page follows later edits to the item. `insert` adds an item under a parent path (`"0"` is the top of the page): global items go in as references, others as copies. To change a global item, edit it with `divi_page_get` / `divi_page_edit` using the library id; every page that references it changes. Don't edit the reference block's attrs by hand.
+
+## Connected over HTTP (divi-mcp-* tools)
+
+When the site serves the tools itself (MCP Adapter endpoint), the names use dashes: `divi-mcp-page-get`, `divi-mcp-page-edit`, `divi-mcp-snapshots`, and so on. Everything above applies, with three differences: `divi-mcp-page-get` returns JSON whose `checksum` field is the one to pass back and whose `text` is the outline; lists come wrapped (`{ "snapshots": [...] }`, `{ "items": [...] }`, `{ "pages": [...] }`); and there is no transfer or `wp_*` tool (use the site's core WordPress abilities for plain WordPress jobs).
 
 ## Plain WordPress jobs
 

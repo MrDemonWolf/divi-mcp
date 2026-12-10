@@ -67,6 +67,61 @@ the Theme Builder post, so the plugin adds the `_et_template` row (and updates
 `et_tb_templates_backup_<id>` if a save is mid-flight). New layouts are deleted
 again if any step fails.
 
+## Remote endpoint (MCP over HTTP)
+
+When the official [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/)
+plugin is active, the bridge also serves MCP itself, so a client can connect to
+WordPress with no local Node server:
+
+```
+MCP client ──HTTP (Streamable HTTP)──► /wp-json/mdw-divi-mcp/v1/mcp
+                                         MCP Adapter (transport, sessions, auth)
+                                         └─ divi-mcp/* abilities (Abilities API)
+                                              • PHP port of blocks.ts / tree.ts / validate.ts
+                                              • same Rest::guarded_write path, same snapshots
+```
+
+- **Soft dependency.** No `Requires Plugins` header and nothing bundled. Without
+  the adapter, no abilities or server are registered and the plugin behaves
+  exactly as before (the REST routes the Node server uses are unchanged).
+  Pinned and tested: MCP Adapter 0.7.2.
+- **Server:** id `divi-mcp`, route `mdw-divi-mcp/v1/mcp`, instructions like the
+  Node server's. It exposes exactly 15 abilities (`divi-mcp/handshake`,
+  `page-list`, `page-get`, `page-find`, `page-edit`, `page-write`,
+  `page-create`, `snapshots`, `design-get`, `design-set`, `presets`,
+  `cache-flush`, `theme-builder`, `seo`, `library`); the adapter names the
+  tools `divi-mcp-page-get` and so on. `divi_transfer` and the `wp_*` tools are
+  not ported: core WordPress abilities cover plain WordPress work.
+- **Auth:** the adapter's default, a logged-in user or an Application Password
+  (Basic auth). The transport needs `edit_posts`; each ability's
+  `permission_callback` repeats the capability rules of the matching REST route
+  (Theme Builder needs `ThemeBuilder::can_manage`, publish/private/future need
+  publish rights, design writes need `Design::can_manage`, SEO advanced fields
+  are checked inside `Seo`). OAuth will come from the adapter (upstream PR #437).
+- **Parsing in PHP.** `class-json.php`, `class-blocks.php`, `class-tree.php` and
+  `class-validator.php` port the TypeScript with matching behavior: attrs decode
+  to `stdClass` so `{}` and `[]` stay distinct, untouched blocks keep their
+  original bytes, and the re-encoder matches `JSON.stringify` (key order,
+  number format, escapes, UTF-16 lengths). The adapter decodes tool arguments
+  into PHP arrays, which loses `{}` vs `[]` inside `set_attrs` patches, so
+  `page-edit` re-reads the raw JSON-RPC body to recover them.
+- **Proof.** `bun run parity` runs the same reads and edits through both
+  implementations on the same stored bytes (fixtures from the unit tests, encoder
+  edge cases, real site pages and Theme Builder layouts) and compares outline
+  text, find hits, validation reports, refusal messages and serialized bytes.
+  `bun run e2e:remote` drives the endpoint with the MCP SDK's
+  `StreamableHTTPClientTransport`.
+
+Known differences from the Node server, all deliberate:
+
+| Area | Node server | Remote endpoint |
+|---|---|---|
+| Tool names in messages | `divi_snapshots`, `divi_library` | `divi-mcp-snapshots`, `divi-mcp-library` |
+| `page-get` result | text | `{ id, title, type, status, checksum, view, text }` (same `text`) |
+| List results | bare arrays | wrapped: `{ snapshots }`, `{ items }`, `{ pages }` (MCP structured content must be an object) |
+| JSON parse error wording | V8's message | PHP's message (same "bad block attrs" prefix and offset) |
+| `rendered` view | GET to the render route | Rendered with the request treated as GET: Divi skips global Library expansion on POST REST requests, and MCP is always POST |
+
 ## Roadmap
 
 **Done in 0.3.0: structure validation**
@@ -136,7 +191,8 @@ Never test against the real LocalWP site without asking.
 No install-time settings in Gemini: its prompts are mandatory per field, which
 blocks multi-site users. All clients share `~/.config/divi-mcp/sites.json`.
 Official directories (ChatGPT/Codex, Claude Connectors, Gemini app) need a hosted
-HTTPS server with OAuth; not built.
+HTTPS server with OAuth. The remote endpoint (above) is that server; it waits
+on OAuth from the MCP Adapter.
 
 ## Open questions
 

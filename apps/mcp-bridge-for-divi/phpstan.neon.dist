@@ -8,6 +8,7 @@ parameters:
         - includes
     bootstrapFiles:
         - stubs/divi.php
+        - stubs/mcp-adapter.php
     tmpDir: .phpstan
     treatPhpDocTypesAsCertain: false
     dynamicConstantNames:

@@ -12,6 +12,8 @@
     "wp:up": "scripts/dev-wp.sh up",
     "wp:down": "scripts/dev-wp.sh down",
     "e2e": "DIVI_MCP_CONFIG=$PWD/.local/sites.json bun run --filter @mrdemonwolf/divi-mcp e2e",
+    "e2e:remote": "DIVI_MCP_CONFIG=$PWD/.local/sites.json bun run --filter @mrdemonwolf/divi-mcp e2e:remote",
+    "parity": "DIVI_MCP_CONFIG=$PWD/.local/sites.json bun run --filter @mrdemonwolf/divi-mcp parity",
     "bundle": "bun build apps/mcp/src/index.ts --target=node --format=esm --minify --outfile=plugin/server/index.mjs --banner \"// divi-mcp | Copyright (C) 2026 MrDemonWolf, Inc. | SPDX-License-Identifier: GPL-3.0-or-later\"",
     "bundle:check": "bun build apps/mcp/src/index.ts --target=node --format=esm --minify --banner \"// divi-mcp | Copyright (C) 2026 MrDemonWolf, Inc. | SPDX-License-Identifier: GPL-3.0-or-later\" --outfile=.local/bundle-check.mjs >/dev/null && cmp -s .local/bundle-check.mjs plugin/server/index.mjs || (echo \"plugin/server/index.mjs is stale: run bun run bundle\" && exit 1)"
   },

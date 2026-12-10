@@ -1,0 +1,64 @@
+---
+title: Connect over HTTP
+description: Let AI clients connect to WordPress directly through the MCP Adapter plugin, with no local server.
+---
+
+With the free [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin active next to MCP Bridge for Divi, WordPress serves the Divi tools itself. Clients that speak MCP over HTTP connect straight to the site.
+
+The adapter is optional. Without it, the bridge works exactly as before and the local divi-mcp server is unaffected. Tested with MCP Adapter 0.7.2.
+
+## Endpoint
+
+```
+https://example.com/wp-json/mdw-divi-mcp/v1/mcp
+```
+
+Sites without pretty permalinks use `https://example.com/?rest_route=/mdw-divi-mcp/v1/mcp`.
+
+## Sign in
+
+Use a WordPress Application Password (WP Admin → Users → Profile), sent as HTTP Basic auth. Keep it in your keychain, not in a config file. In Claude Code:
+
+```json
+{
+  "mcpServers": {
+    "divi": {
+      "type": "http",
+      "url": "https://example.com/wp-json/mdw-divi-mcp/v1/mcp",
+      "headersHelper": "printf '{\"Authorization\":\"Basic %s\"}' \"$(printf 'admin:%s' \"$(security find-generic-password -s divi-mcp-mysite -w)\" | base64)\""
+    }
+  }
+}
+```
+
+Save the password first with `security add-generic-password -a "$USER" -s divi-mcp-mysite -w`. OAuth sign-in will come from the MCP Adapter.
+
+## Who can do what
+
+The user needs `edit_posts` to reach the endpoint. Each tool then checks the same permissions as the matching action in WordPress:
+
+| Action | Needs |
+|---|---|
+| Read or edit a page, layout or library item | Edit rights on that post |
+| Publish, schedule or make private | Publish rights for that post type |
+| Theme Builder templates and layouts | The rights to manage the Theme Builder |
+| Global colors, variables and presets | The rights to manage the site design |
+| SEO canonical and noindex | Edit rights on other users' posts |
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `divi-mcp-handshake` | Plugin, WordPress, Divi and MCP Adapter versions |
+| `divi-mcp-page-list`, `divi-mcp-page-get`, `divi-mcp-page-find` | List pages, read one (outline, node, markup, rendered, validate), find blocks |
+| `divi-mcp-page-edit`, `divi-mcp-page-write`, `divi-mcp-page-create` | Edit with ops, replace markup, create or duplicate |
+| `divi-mcp-snapshots` | List and restore snapshots |
+| `divi-mcp-design-get`, `divi-mcp-design-set`, `divi-mcp-presets` | Design system |
+| `divi-mcp-cache-flush` | Clear Divi's generated CSS |
+| `divi-mcp-theme-builder` | Headers, bodies and footers |
+| `divi-mcp-seo` | SEO fields, single and bulk |
+| `divi-mcp-library` | Divi Library list, save and insert |
+
+They behave like the `divi_*` tools in [Tools](/docs/tools): the same checksums, structure checks and snapshots, and byte-identical results. `divi-mcp-page-get` returns JSON with a `checksum` field and the outline in `text`. Lists come wrapped in an object, for example `{ "snapshots": [...] }`.
+
+Cross-site transfer and the plain WordPress tools are only in the local server. For posts, media and menus over HTTP, use the core WordPress abilities.

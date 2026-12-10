@@ -83,7 +83,7 @@ final class Rest {
 		return ! in_array( $type, ThemeBuilder::LAYOUT_TYPES, true ) || ThemeBuilder::can_manage();
 	}
 
-	private static function type_cap( string $type, string $cap ): bool {
+	public static function type_cap( string $type, string $cap ): bool {
 		$obj = get_post_type_object( $type );
 		return $obj && self::type_allowed( $type ) && current_user_can( $obj->cap->$cap );
 	}
@@ -94,7 +94,7 @@ final class Rest {
 		return in_array( $status, array( 'publish', 'private', 'future' ), true );
 	}
 
-	private static function can_edit( int $post_id ): bool {
+	public static function can_edit( int $post_id ): bool {
 		$post = get_post( $post_id );
 		return $post && self::type_allowed( $post->post_type ) && current_user_can( 'edit_post', $post->ID );
 	}

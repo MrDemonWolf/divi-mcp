@@ -47,10 +47,19 @@ require_once __DIR__ . '/includes/class-design.php';
 require_once __DIR__ . '/includes/class-presets.php';
 require_once __DIR__ . '/includes/class-library.php';
 require_once __DIR__ . '/includes/class-rest.php';
+require_once __DIR__ . '/includes/class-json.php';
+require_once __DIR__ . '/includes/class-block.php';
+require_once __DIR__ . '/includes/class-blocks.php';
+require_once __DIR__ . '/includes/class-tree.php';
+require_once __DIR__ . '/includes/class-validator.php';
+require_once __DIR__ . '/includes/class-tools.php';
+require_once __DIR__ . '/includes/class-abilities.php';
 require_once __DIR__ . '/includes/class-updater.php';
 
 add_action( 'init', array( Snapshots::class, 'register_post_type' ) );
 add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+// Remote MCP over HTTP; does nothing unless the MCP Adapter plugin is active.
+Abilities::register();
 Updater::register();
 add_action( Snapshots::CRON_HOOK, array( Snapshots::class, 'prune' ) );
 

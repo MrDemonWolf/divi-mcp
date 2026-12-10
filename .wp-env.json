@@ -6,7 +6,8 @@
     "./.local/Divi"
   ],
   "plugins": [
-    "./apps/mcp-bridge-for-divi"
+    "./apps/mcp-bridge-for-divi",
+    "https://downloads.wordpress.org/plugin/mcp-adapter.0.7.2.zip"
   ],
   "config": {
     "WP_DEBUG": true,

@@ -16,7 +16,9 @@
     "test": "bun test",
     "check": "bun run typecheck && bun test && bun run build",
     "e2e": "node scripts/e2e.mjs",
-    "e2e:transfer": "node scripts/e2e-transfer.mjs"
+    "e2e:transfer": "node scripts/e2e-transfer.mjs",
+    "e2e:remote": "node scripts/e2e-remote.mjs",
+    "parity": "node scripts/parity.mjs"
   },
   "engines": {
     "node": ">=20"

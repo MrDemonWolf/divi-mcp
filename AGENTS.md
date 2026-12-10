@@ -10,12 +10,12 @@ in `docs/design.md`.
 |---|---|
 | `apps/mcp/` | MCP server (`@mrdemonwolf/divi-mcp`). Parsing and tree edits live here. |
 | `apps/docs/` | Docs site (Fumadocs on Next.js, static export to GitHub Pages). Standalone: own `bun.lock`, not a workspace, so Next.js stays out of the root lockfile. `bun run docs:dev` / `docs:build`. |
-| `apps/mcp-bridge-for-divi/` | WordPress plugin (GPL-3.0-or-later, © MrDemonWolf, Inc.; wordpress.org-style `readme.txt`). The folder name is the plugin slug — don't rename it. |
+| `apps/mcp-bridge-for-divi/` | WordPress plugin (GPL-3.0-or-later, © MrDemonWolf, Inc.; wordpress.org-style `readme.txt`). The folder name is the plugin slug — don't rename it. With the optional MCP Adapter plugin it also serves the Divi tools as an MCP server at `/wp-json/mdw-divi-mcp/v1/mcp` (`class-abilities.php`, `class-tools.php`). |
 | `plugin/` | Agent plugin for Claude Code and Codex (`.claude-plugin/plugin.json`, portable `plugin.json` + `mcp.json`). Listed in the `MrDemonWolf/agent-den` marketplace. |
 | `plugin/server/index.mjs` | **Generated** single-file bundle of `apps/mcp`. Never edit; run `bun run bundle`. Committed so plugin installs need no build. |
 | `gemini-extension.json` | Gemini CLI extension (repo root, as Gemini requires). Points at the same bundle. |
 | `docs/design.md` | Architecture, decisions, roadmap. |
-| `scripts/dev-wp.sh` | Local WordPress + Divi via `@wordpress/env` (Docker), port 8890. |
+| `scripts/dev-wp.sh` | Local WordPress + Divi + Rank Math + MCP Adapter 0.7.2 via `@wordpress/env` (Docker), port 8890. |
 
 ## Commands
 
@@ -24,6 +24,8 @@ bun install
 bun run check          # typecheck + unit tests + build (apps/mcp)
 bun run wp:up          # local WP + Divi from ~/Downloads/Divi.zip (DIVI_ZIP to override)
 bun run e2e            # live end-to-end test against the local site
+bun run e2e:remote     # live test of the HTTP endpoint (MCP Adapter); SITE=<profile>, E2E_WP="<wp-cli cmd>"
+bun run parity         # PHP port vs TypeScript on the same bytes (needs bun run build)
 bun run bundle         # rebuild plugin/server/index.mjs after any apps/mcp change
 bun run bundle:check   # fails if the committed bundle is stale
 claude plugin validate plugin
@@ -33,7 +35,7 @@ scripts/build-plugin-zip.sh --wporg   # WordPress.org build: updater stripped; C
 node scripts/check-versions.mjs   # every version string agrees
 ```
 
-Run `bun run check`, `composer check` (plugin), `bun run e2e` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
+Run `bun run check`, `composer check` (plugin), `bun run e2e`, `bun run e2e:remote`, `bun run parity` and `bun run bundle:check` before calling a change done. CI runs all of them plus WordPress.org Plugin Check; the live e2e job needs the `DIVI_ZIP_URL` secret.
 A version bump touches `apps/mcp/package.json`, `src/index.ts` VERSION, both plugin manifests, `gemini-extension.json`, and the two agent-den marketplace entries.
 Unit tests don't prove Divi behaviour; only the e2e run does.
 
@@ -46,8 +48,12 @@ the file docblock). Brand art is excluded from the GPL (see `NOTICE`).
 
 ## Rules
 
-- **Parse block markup in TypeScript, not PHP.** PHP's `json_decode(..., true)`
-  turns `{}` into `[]` and breaks Divi attrs. The plugin only moves raw bytes.
+- **Parse block markup in TypeScript, or in the PHP port, never ad hoc.** PHP's
+  `json_decode(..., true)` turns `{}` into `[]` and breaks Divi attrs. The REST
+  routes only move raw bytes. The remote endpoint's PHP port
+  (`class-json.php`, `class-blocks.php`, `class-tree.php`, `class-validator.php`)
+  decodes attrs to `stdClass` and mirrors `apps/mcp/src/blocks.ts`, `tree.ts` and
+  `validate.ts`: change both together and run `bun run parity`.
 - **Untouched blocks keep their original bytes.** Only a block whose attrs
   changed is re-serialized (`dirty`). Keep it that way — it is what makes
   edits safe on pages built by hand in the Visual Builder.

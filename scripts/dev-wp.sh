@@ -21,6 +21,9 @@ case "$cmd" in
     "${WP_ENV[@]}" start
     "${WP_ENV[@]}" run cli wp theme activate Divi
     "${WP_ENV[@]}" run cli wp plugin activate mcp-bridge-for-divi
+    # MCP Adapter 0.7.2 (pinned in .wp-env.json) serves the plugin's abilities
+    # as an MCP server at /wp-json/mdw-divi-mcp/v1/mcp (bun run e2e:remote).
+    "${WP_ENV[@]}" run cli wp plugin activate mcp-adapter
     # Rank Math for the SEO checks; marking its wizard skipped turns on its <head> output.
     "${WP_ENV[@]}" run cli wp plugin install seo-by-rank-math --activate >/dev/null
     "${WP_ENV[@]}" run cli wp option update rank_math_registration_skip 1 >/dev/null

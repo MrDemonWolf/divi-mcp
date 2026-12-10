@@ -1,6 +1,6 @@
 name: E2E
 
-# Live end-to-end suite on wp-env (WordPress + Divi + Rank Math).
+# Live end-to-end suite on wp-env (WordPress + Divi + Rank Math + MCP Adapter).
 # Divi is licensed software and is not in this repository. Set the repository
 # secret DIVI_ZIP_URL to a private, expiring download link for the Divi zip
 # (e.g. a presigned storage URL). Without it, pull requests report a skip
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   e2e:
-    name: Live e2e (wp-env, Divi, Rank Math)
+    name: Live e2e (wp-env, Divi, Rank Math, MCP Adapter)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -64,6 +64,12 @@ jobs:
       - name: Run the live suite
         if: env.DIVI_ZIP_URL != ''
         run: bun run e2e
+      - name: Remote endpoint suite (MCP over HTTP via the MCP Adapter)
+        if: env.DIVI_ZIP_URL != ''
+        run: bun run e2e:remote
+      - name: PHP/TypeScript parity (same reads and edits through both implementations)
+        if: env.DIVI_ZIP_URL != ''
+        run: bun run parity
       - name: Second site for cross-site transfer (wp-env tests site, port 8891)
         if: env.DIVI_ZIP_URL != ''
         run: |

@@ -53,12 +53,38 @@ affiliated with or endorsed by Elegant Themes.
 
 4. Save the password in your keychain and add the site to `~/.config/divi-mcp/sites.json` (steps in [`plugin/README.md`](plugin/README.md)). Until then the server offers one tool, `divi_setup`, that prints the steps.
 
+## Connect over HTTP
+
+No local server needed: with the free [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin (tested with 0.7.2) active next to the bridge, WordPress serves the Divi tools itself at:
+
+```
+https://example.com/wp-json/mdw-divi-mcp/v1/mcp
+```
+
+Sites without pretty permalinks use `https://example.com/?rest_route=/mdw-divi-mcp/v1/mcp`. Sign in with an Application Password as HTTP Basic auth. In Claude Code, keep the password in your keychain and build the header on demand:
+
+```json
+{
+  "mcpServers": {
+    "divi": {
+      "type": "http",
+      "url": "https://example.com/wp-json/mdw-divi-mcp/v1/mcp",
+      "headersHelper": "printf '{\"Authorization\":\"Basic %s\"}' \"$(printf 'admin:%s' \"$(security find-generic-password -s divi-mcp-mysite -w)\" | base64)\""
+    }
+  }
+}
+```
+
+The endpoint offers the page, design, Theme Builder, SEO and Library tools (named `divi-mcp-page-get` and so on) with the same checksums, structure checks and snapshots. Cross-site transfer and the plain WordPress tools stay in the local server. OAuth sign-in will come from the MCP Adapter. Without the adapter, the plugin works exactly as before.
+
 ## Development
 
 ```bash
 bun run check    # typecheck, unit tests, build
 bun run wp:up    # local WordPress + Divi on http://localhost:8890 (needs Docker and your Divi zip)
 bun run e2e      # live end-to-end test
+bun run e2e:remote   # live test of the HTTP endpoint (MCP Adapter)
+bun run parity   # PHP and TypeScript give identical results
 ```
 
 See `docs/design.md` for the architecture and roadmap.
