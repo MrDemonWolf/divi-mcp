@@ -1,0 +1,43 @@
+=== MCP Bridge for Divi ===
+Contributors: mrdemonwolf
+Tags: divi, mcp, ai, rest-api, page-builder
+Requires at least: 6.5
+Tested up to: 7.1
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Lets AI agents edit Divi 5 pages safely through the divi-mcp server, with version-checked writes and automatic snapshots.
+
+== Description ==
+
+MCP Bridge for Divi is the WordPress half of divi-mcp, an MCP server that lets
+AI clients such as Claude or Codex read and edit Divi 5 pages as a tree.
+
+Every write through the bridge:
+
+* is refused if the page changed since it was read,
+* snapshots the previous version first,
+* is read back and reverted if WordPress stored anything different,
+* clears Divi's generated CSS through Divi's own cache API.
+
+Snapshots can be listed and restored, and old ones are pruned daily.
+
+Divi is a registered trademark of Elegant Themes, Inc. This plugin is not
+affiliated with or endorsed by Elegant Themes.
+
+== Installation ==
+
+1. Upload the plugin and activate it on a site running Divi 5.
+2. Create an Application Password under Users → Profile.
+3. Add the site to the divi-mcp server's sites.json.
+
+== Changelog ==
+
+= 0.1.0 =
+* First release: page read, tree edits, create, snapshots and restore, design read, cache flush.
+* Divi projects and Theme Builder layouts can be read and edited.
+* Every write clears Divi's dynamic-assets module cache, so sliders and animations keep working.
+* New pages use the default template, so the Theme Builder header and footer show.
+* Uninstall removes every snapshot, its meta and the prune schedule.

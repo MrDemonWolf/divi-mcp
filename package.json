@@ -1,0 +1,20 @@
+{
+  "name": "divi-mcp",
+  "private": true,
+  "workspaces": [
+    "apps/mcp"
+  ],
+  "scripts": {
+    "build": "bun run --filter @mrdemonwolf/divi-mcp build",
+    "check": "bun run --filter @mrdemonwolf/divi-mcp check",
+    "wp:up": "scripts/dev-wp.sh up",
+    "wp:down": "scripts/dev-wp.sh down",
+    "e2e": "DIVI_MCP_CONFIG=$PWD/.local/sites.json bun run --filter @mrdemonwolf/divi-mcp e2e",
+    "bundle": "bun build apps/mcp/src/index.ts --target=node --format=esm --minify --outfile=plugin/server/index.mjs",
+    "bundle:check": "bun build apps/mcp/src/index.ts --target=node --format=esm --minify --outfile=.local/bundle-check.mjs >/dev/null && cmp -s .local/bundle-check.mjs plugin/server/index.mjs || (echo \"plugin/server/index.mjs is stale: run bun run bundle\" && exit 1)"
+  },
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=20"
+  }
+}

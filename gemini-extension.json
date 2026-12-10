@@ -1,0 +1,13 @@
+{
+  "name": "divi-mcp",
+  "version": "0.1.0",
+  "description": "Edit Divi 5 WordPress pages as a tree, with version-checked writes and automatic snapshots.",
+  "mcpServers": {
+    "divi": {
+      "command": "node",
+      "args": [
+        "${extensionPath}${/}plugin${/}server${/}index.mjs"
+      ]
+    }
+  }
+}

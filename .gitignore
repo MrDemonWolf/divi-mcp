@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.local/
+.wp-env.override.json
+*.log
+.DS_Store

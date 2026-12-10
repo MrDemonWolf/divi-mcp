@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/wp-env.json",
+  "phpVersion": "8.3",
+  "port": 8890,
+  "themes": [
+    "./.local/Divi"
+  ],
+  "plugins": [
+    "./apps/mcp-bridge-for-divi"
+  ],
+  "config": {
+    "WP_DEBUG": true,
+    "WP_DEBUG_LOG": true,
+    "WP_DEBUG_DISPLAY": false
+  },
+  "testsEnvironment": false
+}

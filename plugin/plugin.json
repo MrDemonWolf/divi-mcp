@@ -1,0 +1,42 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "divi-mcp",
+  "version": "0.1.0",
+  "description": "Edit Divi 5 WordPress pages as a tree, with version-checked writes and automatic snapshots.",
+  "author": {
+    "name": "MrDemonWolf, Inc.",
+    "url": "https://mrdemonwolf.com"
+  },
+  "homepage": "https://github.com/MrDemonWolf/divi-mcp",
+  "repository": "https://github.com/MrDemonWolf/divi-mcp",
+  "license": "MIT",
+  "keywords": [
+    "divi",
+    "wordpress",
+    "mcp",
+    "page-builder"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Divi MCP",
+        "shortDescription": "Edit Divi 5 pages safely",
+        "longDescription": "Read, find and edit Divi 5 pages on your own WordPress sites. Every write is version-checked and snapshotted, so any change can be undone. Needs the MCP Bridge for Divi WordPress plugin.",
+        "developerName": "MrDemonWolf, Inc.",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://github.com/MrDemonWolf/divi-mcp",
+        "defaultPrompt": [
+          "Show me the outline of my homepage in Divi.",
+          "Change the hero heading on the About page."
+        ],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png",
+        "brandColor": "#0A1633"
+      }
+    }
+  }
+}

@@ -1,0 +1,113 @@
+/** REST client for the MCP Bridge for Divi plugin (namespace mdw-divi-mcp/v1). */
+import type { SiteConfig } from './config.js';
+
+export const REST_NS = 'mdw-divi-mcp/v1';
+
+export class WpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly data?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface PostSummary {
+  id: number;
+  title: string;
+  type: string;
+  status: string;
+  modified: string;
+  link: string;
+  divi5: boolean;
+}
+
+export interface PostContent extends PostSummary {
+  content: string;
+  checksum: string;
+}
+
+export interface WriteResult {
+  id: number;
+  checksum: string;
+  snapshot_id: number | null;
+  modified: string;
+  link: string;
+}
+
+export interface Snapshot {
+  id: number;
+  post_id: number;
+  date: string;
+  reason: string;
+  user: string;
+  checksum: string;
+  bytes: number;
+}
+
+export class WpClient {
+  private readonly auth: string;
+
+  constructor(readonly site: SiteConfig) {
+    this.auth = 'Basic ' + Buffer.from(`${site.user}:${site.appPassword.replace(/\s+/g, '')}`).toString('base64');
+  }
+
+  async request<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+    // ?rest_route= works with and without pretty permalinks.
+    const url = new URL(this.site.url + '/');
+    url.searchParams.set('rest_route', `/${REST_NS}${route}`);
+    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
+
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: this.auth, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(60_000),
+    });
+    const text = await res.text();
+    let json: unknown;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      throw new WpError(`${method} ${route}: non-JSON response (HTTP ${res.status}): ${text.slice(0, 200)}`, res.status);
+    }
+    if (!res.ok) {
+      const e = json as { code?: string; message?: string; data?: unknown } | null;
+      if (res.status === 404 && e?.code === 'rest_no_route') {
+        throw new WpError(`The MCP Bridge for Divi plugin is not active on ${this.site.url}.`, 404, e.code);
+      }
+      throw new WpError(`${e?.message ?? `HTTP ${res.status}`}`, res.status, e?.code, e?.data);
+    }
+    return json as T;
+  }
+
+  handshake() {
+    return this.request<Record<string, unknown>>('GET', '/handshake');
+  }
+  listPosts(q: { type?: string; search?: string; status?: string; page?: number; per_page?: number }) {
+    return this.request<{ items: PostSummary[]; total: number; pages: number }>('GET', '/posts', undefined, q);
+  }
+  getPost(id: number) {
+    return this.request<PostContent>('GET', `/posts/${id}`);
+  }
+  writePost(id: number, content: string, expectedChecksum: string, reason: string) {
+    return this.request<WriteResult>('PUT', `/posts/${id}`, { content, expected_checksum: expectedChecksum, reason });
+  }
+  createPost(body: { title: string; type: string; status: string; content: string }) {
+    return this.request<WriteResult>('POST', '/posts', body);
+  }
+  listSnapshots(postId: number) {
+    return this.request<Snapshot[]>('GET', '/snapshots', undefined, { post_id: postId });
+  }
+  restoreSnapshot(id: number, expectedChecksum: string) {
+    return this.request<WriteResult>('POST', `/snapshots/${id}/restore`, { expected_checksum: expectedChecksum });
+  }
+  design() {
+    return this.request<{ colors: unknown; variables: unknown; presets: unknown }>('GET', '/design');
+  }
+  flushCache(postId?: number) {
+    return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});
+  }
+}

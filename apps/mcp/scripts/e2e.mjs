@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// End-to-end check: drives the built MCP server over stdio against a live site
+// (normally the local wp-env from scripts/dev-wp.sh). Creates one draft page.
+//   DIVI_MCP_CONFIG=.local/sites.json node apps/mcp/scripts/e2e.mjs
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../..', import.meta.url));
+const transport = new StdioClientTransport({ command: 'node', args: [root + 'apps/mcp/dist/index.js'], env: { ...process.env } });
+const client = new Client({ name: 'e2e', version: '0' });
+await client.connect(transport);
+
+let failed = 0;
+const ok = (cond, msg) => {
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`);
+  if (!cond) failed++;
+};
+const call = async (name, args = {}) => {
+  const r = await client.callTool({ name, arguments: args });
+  const t = r.content?.[0]?.text ?? '';
+  return { error: !!r.isError, text: t, json: (() => { try { return JSON.parse(t); } catch { return null; } })() };
+};
+const checksumOf = (t) => t.match(/checksum=([0-9a-f]{64})/)?.[1];
+
+const { tools } = await client.listTools();
+const bytes = JSON.stringify(tools).length;
+ok(tools.length <= 20, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
+
+const sites = await call('divi_sites');
+const hs = sites.json?.[0];
+ok(hs && !hs.error && hs.divi5, `handshake: plugin ${hs?.plugin}, WP ${hs?.wordpress}, Divi ${hs?.divi}`);
+
+const text = (label, html) =>
+  `<!-- wp:divi/text {"module":{"meta":{"adminLabel":{"desktop":{"value":"${label}"}}}},"content":{"innerContent":{"desktop":{"value":"${html}"}}},"builderVersion":"5.18.2"} /-->`;
+const markup = `<!-- wp:divi/section {"module":{"meta":{"adminLabel":{"desktop":{"value":"Hero"}}}},"builderVersion":"5.18.2"} -->
+<!-- wp:divi/row {"builderVersion":"5.18.2"} -->
+<!-- wp:divi/column {"builderVersion":"5.18.2"} -->
+${text('Heading', '\\u003ch1\\u003eHowl at the moon\\u003c/h1\\u003e')}
+<!-- wp:divi/button {"button":{"innerContent":{"desktop":{"value":{"text":"Join the pack","linkUrl":"/contact"}}}},"builderVersion":"5.18.2"} /-->
+<!-- /wp:divi/column -->
+<!-- /wp:divi/row -->
+<!-- /wp:divi/section -->`;
+
+const created = await call('divi_page_create', { title: 'divi-mcp e2e', markup, status: 'publish' });
+const id = created.json?.id;
+ok(!created.error && id, `create page #${id}`);
+
+let got = await call('divi_page_get', { id });
+const c1 = checksumOf(got.text);
+ok(got.text.includes('text [Heading] "Howl at the moon"'), 'outline shows labelled text with path');
+console.log(got.text.split('\n').map((l) => '      ' + l).join('\n'));
+
+const html1 = await (await fetch(created.json.link)).text();
+ok(html1.includes('Howl at the moon') && html1.includes('Join the pack'), 'Divi renders the created page on the front end');
+
+const found = await call('divi_page_find', { id, module: 'button' });
+const btnPath = found.json?.hits?.[0]?.path;
+ok(btnPath === '0.0.0.0.1', `find button → ${btnPath}`);
+
+const ops = [
+  { op: 'set_attrs', path: '0.0.0.0.0', patch: { content: { innerContent: { desktop: { value: '<h1>Edited by divi-mcp</h1>' } } } } },
+  { op: 'insert', parent: '0.0.0.0', index: 1, markup: text('Intro', 'A new paragraph') },
+];
+const dry = await call('divi_page_edit', { id, checksum: c1, ops, dry_run: true });
+ok(dry.json?.dry_run && dry.json.log.length === 2, 'dry run reports 2 ops without writing');
+
+const edit = await call('divi_page_edit', { id, checksum: c1, ops, reason: 'e2e edit' });
+ok(!edit.error && edit.json?.snapshot_id, `edit saved, snapshot #${edit.json?.snapshot_id}`);
+
+const stale = await call('divi_page_edit', { id, checksum: c1, ops: [{ op: 'remove', path: '0.0.0.0.0' }] });
+ok(stale.error && /changed since/.test(stale.text), 'stale checksum is refused');
+
+const html2 = await (await fetch(created.json.link)).text();
+ok(html2.includes('Edited by divi-mcp') && html2.includes('A new paragraph') && !html2.includes('Howl at the moon'), 'front end shows the edit (cache flushed)');
+
+const snaps = await call('divi_snapshots', { id });
+ok(Array.isArray(snaps.json) && snaps.json.length === 1, `${snaps.json?.length} snapshot listed`);
+
+const restored = await call('divi_snapshots', { id, restore: snaps.json[0].id, checksum: edit.json.checksum });
+ok(!restored.error && restored.json?.checksum === c1, 'restore brings back the exact original bytes');
+
+const html3 = await (await fetch(created.json.link)).text();
+ok(html3.includes('Howl at the moon') && !html3.includes('Edited by divi-mcp'), 'front end shows the restored page');
+
+const after = await call('divi_snapshots', { id });
+ok(after.json?.length === 2, 'the restore itself was snapshotted (undoable)');
+
+const design = await call('divi_design_get', { section: 'colors' });
+ok(!design.error && design.json?.colors, `design colors read (${Object.keys(design.json?.colors ?? {}).length} entries)`);
+
+const flush = await call('divi_cache_flush', { id });
+ok(!flush.error && flush.json?.via === 'divi', `cache flush via ${flush.json?.via}`);
+
+// --- Checks that need WP-CLI on the wp-env site (skipped with E2E_NO_WPCLI=1) ---
+if (!process.env.E2E_NO_WPCLI) {
+  const wp = (...args) =>
+    execFileSync('npx', ['-y', '@wordpress/env@12.2.0', 'run', 'cli', 'wp', ...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .trim().split('\n').filter((l) => !/^(ℹ|✔|Starting|Ran )/.test(l.trim())).pop()?.trim() ?? '';
+
+  ok(wp('post', 'meta', 'get', String(id), '_wp_page_template') === 'default', 'new page uses the default template (Theme Builder header/footer show)');
+
+  wp('post', 'meta', 'update', String(id), '_divi_dynamic_assets_cached_modules', 'stale');
+  const cur = checksumOf((await call('divi_page_get', { id })).text);
+  const edited = await call('divi_page_edit', { id, checksum: cur, ops: [{ op: 'set_attrs', path: '0.0.0.0.0', patch: { module: { meta: { adminLabel: { desktop: { value: 'Heading (cache check)' } } } } } }] });
+  ok(!edited.error && edited.json?.snapshot_id, 'cache-check edit saved');
+  ok(wp('post', 'meta', 'list', String(id), '--keys=_divi_dynamic_assets_cached_modules', '--format=count') === '0', 'a write clears Divi\'s dynamic-assets module cache');
+
+  const project = await call('divi_page_create', { title: 'divi-mcp e2e project', markup, type: 'project' });
+  ok(!project.error && project.json?.id, `Divi project created (#${project.json?.id})`);
+  const projects = await call('divi_page_list', { type: 'project' });
+  ok(projects.json?.items?.some((p) => p.id === project.json?.id), 'projects are listed');
+
+  wp('eval', 'define("WP_UNINSTALL_PLUGIN", true); include WP_PLUGIN_DIR . "/mcp-bridge-for-divi/uninstall.php";');
+  const left = [
+    wp('post', 'list', '--post_type=mdw_dmcp_snapshot', '--post_status=any', '--format=count'),
+    wp('db', 'query', "SELECT COUNT(*) FROM wp_postmeta WHERE meta_key LIKE '\\_mdw\\_dmcp%'", '--skip-column-names'),
+    wp('db', 'query', "SELECT COUNT(*) FROM wp_options WHERE option_name LIKE '%mdw_dmcp%'", '--skip-column-names'),
+    wp('cron', 'event', 'list', '--hook=mdw_dmcp_prune_snapshots', '--format=count'),
+  ];
+  ok(left.every((n) => n === '0'), `uninstall leaves nothing behind (snapshots, meta, options, cron: ${left.join('/')})`);
+  // Uninstall ran without deactivating: put the prune schedule back for the next run.
+  wp('eval', 'wp_schedule_event(time() + HOUR_IN_SECONDS, "daily", "mdw_dmcp_prune_snapshots");');
+}
+
+await client.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

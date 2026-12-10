@@ -1,0 +1,53 @@
+# divi-mcp - Tree-Based Divi 5 Editing for AI Agents
+
+An MCP server and a small WordPress plugin that let Claude, Codex or any MCP
+client read and edit Divi 5 pages safely. Pages are edited as a tree with
+precise operations; every write is version-checked, snapshotted and verified.
+
+Divi is a registered trademark of Elegant Themes, Inc. This project is not
+affiliated with or endorsed by Elegant Themes.
+
+## Features
+
+- **Small tool surface** - 10 tools (7 KB of definitions), grouped into toolsets.
+- **Tree editing** - Outline a page, find blocks by module, label or text, then set attrs, insert, replace, remove or move by path.
+- **Lossless** - Blocks you didn't touch keep their exact bytes.
+- **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
+- **Undo** - List and restore snapshots; restores are snapshotted too.
+- **Native Divi** - Cache flush and design data go through Divi's own APIs.
+- **Many sites** - Named site profiles in one server.
+
+## Getting Started
+
+1. Install the WordPress plugin: zip `apps/mcp-bridge-for-divi/`, upload it in WordPress, and activate it.
+2. Create an Application Password: WP Admin → Users → Profile.
+3. Install the AI side:
+
+   ```bash
+   # Claude Code
+   claude plugin marketplace add MrDemonWolf/agent-den
+   claude plugin install divi-mcp@mrdemonwolf
+
+   # Codex
+   codex plugin marketplace add MrDemonWolf/agent-den
+   codex plugin add divi-mcp@mrdemonwolf
+
+   # Gemini CLI
+   gemini extensions install https://github.com/MrDemonWolf/divi-mcp
+   ```
+
+4. Save the password in your keychain and add the site to `~/.config/divi-mcp/sites.json` (steps in [`plugin/README.md`](plugin/README.md)). Until then the server offers one tool, `divi_setup`, that prints the steps.
+
+## Development
+
+```bash
+bun run check    # typecheck, unit tests, build
+bun run wp:up    # local WordPress + Divi on http://localhost:8890 (needs Docker and your Divi zip)
+bun run e2e      # live end-to-end test
+```
+
+See `docs/design.md` for the architecture and roadmap.
+
+## License
+
+MCP server: MIT. WordPress plugin: GPL-3.0-or-later. Both © MrDemonWolf, Inc. The MrDemonWolf logo and mascot artwork are © Nathanial Henniges, all rights reserved, and are not covered by either license.

@@ -1,0 +1,319 @@
+<?php
+/**
+ * REST routes under mdw-divi-mcp/v1.
+ *
+ * Every route checks a real capability in its permission_callback; per-post
+ * routes check edit_post for that post. Writes are checksum-guarded,
+ * serialized with a MySQL named lock, snapshotted, verified by read-back, and
+ * reverted when the stored bytes differ from what was sent.
+ */
+
+namespace MrDemonWolf\DiviMcp;
+
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Server;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Rest {
+
+	private const MAX_BYTES = 2 * 1024 * 1024;
+
+	public static function register(): void {
+		$id = '(?P<id>\d+)';
+
+		self::route( '/handshake', WP_REST_Server::READABLE, 'handshake', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/posts', WP_REST_Server::READABLE, 'list_posts', array( self::class, 'can_list' ) );
+		self::route( '/posts', WP_REST_Server::CREATABLE, 'create_post', array( self::class, 'can_create' ) );
+		self::route( "/posts/$id", WP_REST_Server::READABLE, 'get_post', array( self::class, 'can_edit_post' ) );
+		self::route( "/posts/$id", WP_REST_Server::EDITABLE, 'write_post', array( self::class, 'can_edit_post' ) );
+		self::route( '/snapshots', WP_REST_Server::READABLE, 'list_snapshots', array( self::class, 'can_edit_snapshot_parent' ) );
+		self::route( "/snapshots/$id/restore", WP_REST_Server::CREATABLE, 'restore_snapshot', array( self::class, 'can_restore' ) );
+		self::route( '/design', WP_REST_Server::READABLE, 'design', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/cache/flush', WP_REST_Server::CREATABLE, 'flush', array( self::class, 'can_flush' ) );
+	}
+
+	private static function route( string $path, string $methods, string $cb, callable $perm ): void {
+		register_rest_route(
+			REST_NS,
+			$path,
+			array(
+				'methods'             => $methods,
+				'callback'            => array( self::class, $cb ),
+				'permission_callback' => $perm,
+			)
+		);
+	}
+
+	// ---------- permissions ----------
+
+	private static function allowed_types(): array {
+		$types = array( 'page', 'post', 'project', 'et_header_layout', 'et_body_layout', 'et_footer_layout', 'et_pb_layout' );
+		return array_values( array_filter( (array) apply_filters( 'mdw_dmcp_post_types', $types ), 'post_type_exists' ) );
+	}
+
+	private static function type_cap( string $type, string $cap ): bool {
+		$obj = get_post_type_object( $type );
+		return $obj && in_array( $type, self::allowed_types(), true ) && current_user_can( $obj->cap->$cap );
+	}
+
+	public static function can_list( WP_REST_Request $r ): bool {
+		return self::type_cap( (string) ( $r['type'] ?: 'page' ), 'edit_posts' );
+	}
+
+	public static function can_create( WP_REST_Request $r ): bool {
+		$type = (string) ( $r['type'] ?: 'page' );
+		if ( ! self::type_cap( $type, 'create_posts' ) ) {
+			return false;
+		}
+		return 'publish' !== $r['status'] || self::type_cap( $type, 'publish_posts' );
+	}
+
+	public static function can_edit_post( WP_REST_Request $r ): bool {
+		$post = get_post( (int) $r['id'] );
+		return $post && in_array( $post->post_type, self::allowed_types(), true ) && current_user_can( 'edit_post', $post->ID );
+	}
+
+	public static function can_edit_snapshot_parent( WP_REST_Request $r ): bool {
+		$post = get_post( (int) $r['post_id'] );
+		return $post && current_user_can( 'edit_post', $post->ID );
+	}
+
+	public static function can_restore( WP_REST_Request $r ): bool {
+		$snap = Snapshots::get( (int) $r['id'] );
+		return $snap && current_user_can( 'edit_post', $snap['post_id'] );
+	}
+
+	public static function can_flush( WP_REST_Request $r ): bool {
+		return $r['post_id'] ? current_user_can( 'edit_post', (int) $r['post_id'] ) : current_user_can( 'manage_options' );
+	}
+
+	// ---------- helpers ----------
+
+	/** Raw stored bytes, bypassing object cache and content filters. */
+	private static function raw_content( int $id ): string {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT post_content FROM {$wpdb->posts} WHERE ID = %d", $id ) );
+	}
+
+	private static function summary( \WP_Post $p ): array {
+		return array(
+			'id'       => $p->ID,
+			'title'    => html_entity_decode( get_the_title( $p ), ENT_QUOTES ),
+			'type'     => $p->post_type,
+			'status'   => $p->post_status,
+			'modified' => mysql_to_rfc3339( $p->post_modified_gmt ),
+			'link'     => (string) get_permalink( $p ),
+			'divi5'    => Divi::is_divi5_post( $p->ID ),
+		);
+	}
+
+	private static function lock( int $id ): bool {
+		global $wpdb;
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+	}
+
+	private static function unlock( int $id ): void {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', "mdw_dmcp_{$wpdb->prefix}{$id}" ) );
+	}
+
+	private static function validate_content( $content ) {
+		if ( ! is_string( $content ) ) {
+			return new WP_Error( 'mdw_dmcp_bad_content', 'content must be a string', array( 'status' => 400 ) );
+		}
+		if ( strlen( $content ) > self::MAX_BYTES ) {
+			return new WP_Error( 'mdw_dmcp_too_large', 'content exceeds 2 MB', array( 'status' => 413 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Store content, then confirm the stored bytes are exactly what was sent.
+	 * On mismatch, put the previous bytes back and report.
+	 */
+	private static function store( int $id, string $content, string $previous ) {
+		$result = wp_update_post( wp_slash( array( 'ID' => $id, 'post_content' => $content ) ), true );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		Divi::mark_divi5( $id );
+		$stored = self::raw_content( $id );
+		if ( $stored !== $content ) {
+			global $wpdb;
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $previous ), array( 'ID' => $id ) );
+			clean_post_cache( $id );
+			$hint = current_user_can( 'unfiltered_html' ) ? 'A content filter changed the markup.' : 'This user lacks unfiltered_html, so WordPress stripped part of the markup.';
+			return new WP_Error(
+				'mdw_dmcp_readback_mismatch',
+				"The saved content did not match what was sent, so the write was reverted. $hint",
+				array( 'status' => 422, 'sent_bytes' => strlen( $content ), 'stored_bytes' => strlen( $stored ) )
+			);
+		}
+		return true;
+	}
+
+	private static function write_result( int $id, ?int $snapshot_id ): array {
+		$p = get_post( $id );
+		return array(
+			'id'          => $id,
+			'checksum'    => Snapshots::checksum( self::raw_content( $id ) ),
+			'snapshot_id' => $snapshot_id,
+			'modified'    => mysql_to_rfc3339( $p->post_modified_gmt ),
+			'link'        => (string) get_permalink( $p ),
+		);
+	}
+
+	/** Shared guarded-write path for writes and restores. */
+	private static function guarded_write( int $id, string $content, string $expected, string $reason, ?callable $after = null ) {
+		if ( ! self::lock( $id ) ) {
+			return new WP_Error( 'mdw_dmcp_locked', 'Another write to this post is in progress', array( 'status' => 409 ) );
+		}
+		try {
+			$current = self::raw_content( $id );
+			$actual  = Snapshots::checksum( $current );
+			if ( ! hash_equals( $actual, $expected ) ) {
+				return new WP_Error( 'mdw_dmcp_conflict', 'The post changed since it was read. Re-read and retry.', array( 'status' => 409, 'checksum' => $actual ) );
+			}
+			$snapshot_id = Snapshots::create( $id, $current, $reason );
+			if ( is_wp_error( $snapshot_id ) ) {
+				return $snapshot_id;
+			}
+			$stored = self::store( $id, $content, $current );
+			if ( is_wp_error( $stored ) ) {
+				wp_delete_post( $snapshot_id, true );
+				return $stored;
+			}
+			if ( $after ) {
+				$after();
+			}
+			Divi::flush( $id );
+			return self::write_result( $id, $snapshot_id );
+		} finally {
+			self::unlock( $id );
+		}
+	}
+
+	// ---------- callbacks ----------
+
+	public static function handshake(): array {
+		return array(
+			'plugin'    => VERSION,
+			'wordpress' => get_bloginfo( 'version' ),
+			'php'       => PHP_VERSION,
+			'divi'      => Divi::version(),
+			'divi5'     => Divi::has_divi5(),
+			'site'      => home_url(),
+			'user'      => wp_get_current_user()->user_login,
+			'can'       => array(
+				'unfiltered_html' => current_user_can( 'unfiltered_html' ),
+				'manage_options'  => current_user_can( 'manage_options' ),
+			),
+			'types'     => self::allowed_types(),
+		);
+	}
+
+	public static function list_posts( WP_REST_Request $r ): array {
+		$status = (string) ( $r['status'] ?: 'any' );
+		$q      = new \WP_Query(
+			array(
+				'post_type'      => (string) ( $r['type'] ?: 'page' ),
+				'post_status'    => 'any' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status,
+				's'              => (string) $r['search'],
+				'posts_per_page' => min( 100, max( 1, (int) ( $r['per_page'] ?: 50 ) ) ),
+				'paged'          => max( 1, (int) $r['page'] ),
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'perm'           => 'editable',
+			)
+		);
+		return array(
+			'items' => array_map( array( self::class, 'summary' ), $q->posts ),
+			'total' => (int) $q->found_posts,
+			'pages' => (int) $q->max_num_pages,
+		);
+	}
+
+	public static function get_post( WP_REST_Request $r ): array {
+		$p       = get_post( (int) $r['id'] );
+		$content = self::raw_content( $p->ID );
+		return self::summary( $p ) + array(
+			'content'  => $content,
+			'checksum' => Snapshots::checksum( $content ),
+		);
+	}
+
+	public static function write_post( WP_REST_Request $r ) {
+		$content = $r['content'];
+		$valid   = self::validate_content( $content );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$reason = (string) ( $r['reason'] ?: 'write' );
+		return self::guarded_write( (int) $r['id'], $content, (string) $r['expected_checksum'], $reason );
+	}
+
+	public static function create_post( WP_REST_Request $r ) {
+		$content = $r['content'];
+		$valid   = self::validate_content( $content );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$status = in_array( $r['status'], array( 'draft', 'publish', 'private', 'pending' ), true ) ? $r['status'] : 'draft';
+		$id     = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'    => (string) ( $r['type'] ?: 'page' ),
+					'post_title'   => sanitize_text_field( (string) $r['title'] ),
+					'post_status'  => $status,
+					'post_content' => '',
+					// "blank" would hide the Theme Builder header and footer.
+					'page_template' => 'page' === ( $r['type'] ?: 'page' ) ? 'default' : '',
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		$stored = self::store( $id, $content, '' );
+		if ( is_wp_error( $stored ) ) {
+			wp_delete_post( $id, true );
+			return $stored;
+		}
+		Divi::flush( $id );
+		return self::write_result( $id, null );
+	}
+
+	public static function list_snapshots( WP_REST_Request $r ): array {
+		return Snapshots::list_for( (int) $r['post_id'] );
+	}
+
+	public static function restore_snapshot( WP_REST_Request $r ) {
+		$snap = Snapshots::get( (int) $r['id'] );
+		$id   = $snap['post_id'];
+		return self::guarded_write(
+			$id,
+			$snap['content'],
+			(string) $r['expected_checksum'],
+			'before restore of snapshot ' . (int) $r['id'],
+			static function () use ( $id, $snap ) {
+				foreach ( $snap['meta'] as $key => $value ) {
+					if ( in_array( $key, Divi::meta_keys(), true ) ) {
+						'' === $value ? delete_post_meta( $id, $key ) : update_post_meta( $id, $key, $value );
+					}
+				}
+			}
+		);
+	}
+
+	public static function design(): array {
+		return Divi::design();
+	}
+
+	public static function flush( WP_REST_Request $r ): array {
+		$target = $r['post_id'] ? (int) $r['post_id'] : 'all';
+		return array( 'flushed' => is_int( $target ) ? "post $target" : 'site', 'via' => Divi::flush( $target ) );
+	}
+}
