@@ -50,6 +50,10 @@ Read tokens with `divi_design_get` and use them instead of hard-coded values. `d
 
 `divi_seo` works with Rank Math, Yoast SEO, The SEO Framework and SEOPress. Several pages: `plan`, review the diff and hints, then `apply` with the same items and `plan_hash`. Rank Math prints nothing until its setup wizard is completed or skipped.
 
+## Plain WordPress jobs
+
+`wp_site`, `wp_content`, `wp_terms`, `wp_media` and `wp_menus` cover what isn't a Divi layout: post titles, slugs, status, excerpts, categories, featured images, media alt text, menus and the site title. `wp_content` refuses to touch Divi layout content; use the `divi_page_*` tools for that. Upload images with `wp_media upload` and use the returned URL in image modules. Menu items for pages take `object: "page"` and `object_id`; custom links take `url` and `title`.
+
 ## Don'ts
 
 - Don't paste whole pages with `divi_page_write` when a targeted edit will do.

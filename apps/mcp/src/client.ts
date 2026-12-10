@@ -89,7 +89,16 @@ export class WpClient {
     return this.transportChecked;
   }
 
-  async request<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+  request<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+    return this.send<T>(method, `/${REST_NS}${route}`, body, query, true);
+  }
+
+  /** Core WordPress REST (e.g. "/wp/v2/posts"); needs no plugin. */
+  core<T>(method: string, route: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+    return this.send<T>(method, route, body, query, false);
+  }
+
+  private async send<T>(method: string, route: string, body: unknown, query: Record<string, unknown> | undefined, bridge: boolean): Promise<T> {
     await this.checkTransport();
     // ?rest_route= works with and without pretty permalinks.
     // Keep the route's slashes literal: Divi only registers its modules (needed
@@ -97,7 +106,7 @@ export class WpClient {
     const url = new URL(this.site.url + '/');
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== '') params.set(k, String(v));
-    url.search = `?rest_route=/${REST_NS}${route}${params.size ? '&' + params.toString() : ''}`;
+    url.search = `?rest_route=${route}${params.size ? '&' + params.toString() : ''}`;
 
     const res = await fetch(url, {
       method,
@@ -115,7 +124,7 @@ export class WpClient {
     }
     if (!res.ok) {
       const e = json as { code?: string; message?: string; data?: unknown } | null;
-      if (res.status === 404 && e?.code === 'rest_no_route') {
+      if (bridge && res.status === 404 && e?.code === 'rest_no_route') {
         throw new WpError(`The MCP Bridge for Divi plugin is not active on ${this.site.url}.`, 404, e.code);
       }
       throw new WpError(`${e?.message ?? `HTTP ${res.status}`}`, res.status, e?.code, e?.data);

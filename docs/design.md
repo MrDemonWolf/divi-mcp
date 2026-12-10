@@ -40,7 +40,7 @@ state left by the previous op.
 Auth: WordPress Application Passwords over HTTPS. Plain http is refused except
 for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 
-## Tools (0.2.0)
+## Tools
 
 | Tool | Toolset |
 |---|---|
@@ -50,7 +50,9 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | `divi_theme_builder` (list / save) | theme-builder |
 | `divi_seo` (get / set / plan / apply) | seo |
 | `divi_design_set` | design |
+| `divi_presets` (list / import / update) | design |
 | `divi_transfer` (plan / apply, needs 2+ sites) | transfer |
+| `wp_site`, `wp_content`, `wp_terms`, `wp_media`, `wp_menus` (core REST, no bridge needed) | wordpress |
 
 Verified live with `bun run e2e` on wp-env (MySQL) and WordPress Studio
 (SQLite), WordPress 7.1–7.2 + Divi 5.18.2: create → render → find → dry run →

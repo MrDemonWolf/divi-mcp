@@ -29,7 +29,7 @@ const checksumOf = (t) => t.match(/checksum=([0-9a-f]{64})/)?.[1];
 
 const { tools } = await client.listTools();
 const bytes = JSON.stringify(tools).length;
-ok(tools.length <= 14, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
+ok(tools.length <= 20, `${tools.length} tools, ${(bytes / 1024).toFixed(1)} KB of definitions`);
 
 const sites = await call('divi_sites');
 const hs = sites.json?.[0];
@@ -186,6 +186,56 @@ ok(!design.error && design.json?.colors, `design colors read (${Object.keys(desi
 
 const flush = await call('divi_cache_flush', { id });
 ok(!flush.error && flush.json?.via === 'divi', `cache flush via ${flush.json?.via}`);
+
+// --- Basic WordPress tools (core REST) ---
+const info = await call('wp_site', { action: 'info' });
+ok(!info.error && info.json?.name && info.json?.user?.roles?.includes('administrator'), `wp_site info (${info.json?.name}, as ${info.json?.user?.name})`);
+const settings = await call('wp_site', { action: 'settings' });
+ok(!settings.error && typeof settings.json?.title === 'string', 'wp_site reads reading settings');
+
+const wpPost = await call('wp_content', { action: 'create', type: 'post', fields: { title: 'divi-mcp e2e plain post', content: '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' } });
+ok(!wpPost.error && wpPost.json?.status === 'draft', `wp_content creates a draft post (#${wpPost.json?.id})`);
+const renamed = await call('wp_content', { action: 'update', type: 'post', id: wpPost.json?.id, fields: { title: 'divi-mcp e2e renamed', excerpt: 'Short.' } });
+ok(renamed.json?.title === 'divi-mcp e2e renamed', 'wp_content updates title and excerpt');
+const diviRefused = await call('wp_content', { action: 'update', type: 'page', id, fields: { content: '<p>overwrite</p>' } });
+ok(diviRefused.error && /divi_page/.test(diviRefused.text), 'wp_content refuses to overwrite a Divi layout');
+const diviGet = await call('wp_content', { action: 'get', type: 'page', id });
+ok(diviGet.json?.divi === true && diviGet.json?.content === null, 'wp_content get points Divi layouts to divi_page_get');
+const listed = await call('wp_content', { action: 'list', type: 'post', search: 'divi-mcp e2e renamed' });
+ok(listed.json?.some((p) => p.id === wpPost.json?.id), 'wp_content lists and searches');
+
+let cat = (await call('wp_terms', { action: 'list', taxonomy: 'category', search: 'divi-mcp e2e' })).json?.find((t) => t.name === 'divi-mcp e2e');
+if (!cat) cat = (await call('wp_terms', { action: 'create', taxonomy: 'category', fields: { name: 'divi-mcp e2e' } })).json;
+ok(cat?.id, `wp_terms category ready (#${cat?.id})`);
+const tagged = await call('wp_content', { action: 'update', type: 'post', id: wpPost.json?.id, fields: { categories: [cat.id] } });
+ok(!tagged.error, 'post assigned to the category');
+const inCat = await call('wp_content', { action: 'list', type: 'post', category: cat.id });
+ok(inCat.json?.some((p) => p.id === wpPost.json?.id), 'wp_content lists by category');
+
+const media = await call('wp_media', { action: 'upload', source: fileURLToPath(new URL('../../../assets/logo/divi-mcp-mark-32.png', import.meta.url)), fields: { alt_text: 'divi-mcp mark' } });
+ok(!media.error && media.json?.id, `wp_media uploads a local file (#${media.json?.id})`);
+const notMedia = await call('wp_media', { action: 'upload', source: fileURLToPath(new URL('../package.json', import.meta.url)) });
+ok(notMedia.error && /Only media files/.test(notMedia.text), 'wp_media refuses non-media files from disk');
+const mediaGet = await call('wp_media', { action: 'get', id: media.json?.id });
+ok(mediaGet.json?.alt === 'divi-mcp mark' && mediaGet.json?.width === 32, 'alt text set and dimensions read');
+const featured = await call('wp_content', { action: 'update', type: 'post', id: wpPost.json?.id, fields: { featured_media: media.json?.id } });
+ok(!featured.error, 'featured image set from the upload');
+
+const menus = await call('wp_menus', { action: 'list' });
+ok(!menus.error && Array.isArray(menus.json?.locations), `wp_menus lists menus and ${menus.json?.locations?.length} locations`);
+let menu = menus.json.menus.find((m) => m.name === 'divi-mcp e2e');
+if (!menu) menu = (await call('wp_menus', { action: 'create', name: 'divi-mcp e2e' })).json;
+ok(menu?.id, `menu ready (#${menu?.id})`);
+const pageItem = await call('wp_menus', { action: 'add_item', menu: menu.id, fields: { object: 'page', object_id: id, title: 'E2E page' } });
+const linkItem = await call('wp_menus', { action: 'add_item', menu: menu.id, fields: { url: 'https://example.com/', title: 'Example', parent: pageItem.json?.id, target: '_blank' } });
+ok(!pageItem.error && !linkItem.error && linkItem.json?.parent === pageItem.json?.id, 'menu gets a page item and a custom-link submenu item');
+const items = await call('wp_menus', { action: 'items', menu: menu.id });
+ok(items.json?.some((i) => i.id === pageItem.json?.id) && items.json?.some((i) => i.url === 'https://example.com/'), 'menu items listed');
+for (const it of items.json ?? []) await call('wp_menus', { action: 'remove_item', item: it.id });
+ok(((await call('wp_menus', { action: 'items', menu: menu.id })).json ?? []).length === 0, 'menu items removed');
+
+const trashed = await call('wp_content', { action: 'trash', type: 'post', id: wpPost.json?.id });
+ok(trashed.json?.status === 'trash', 'wp_content moves the post to the Trash');
 
 // --- Checks that need WP-CLI on the wp-env site (skipped with E2E_NO_WPCLI=1) ---
 if (!process.env.E2E_NO_WPCLI) {

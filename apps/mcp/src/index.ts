@@ -9,6 +9,7 @@ import { registerPageTools } from './tools/pages.js';
 import { registerSeoTools } from './tools/seo.js';
 import { registerThemeBuilderTools } from './tools/theme-builder.js';
 import { registerTransferTools } from './tools/transfer.js';
+import { registerWordPressTools } from './tools/wordpress.js';
 import { json, makeCtx } from './tools/util.js';
 
 export const VERSION = '0.5.0';
@@ -25,7 +26,7 @@ const server = new McpServer(
   { name: 'divi-mcp', version: VERSION },
   {
     instructions:
-      'Edit Divi 5 pages as a tree. Read with divi_page_get (outline first, then view=node for detail), edit with divi_page_edit using the checksum from that read. Every write is snapshotted; undo with divi_snapshots. Use design tokens from divi_design_get instead of hard-coded colors.',
+      'Edit Divi 5 pages as a tree. Read with divi_page_get (outline first, then view=node for detail), edit with divi_page_edit using the checksum from that read. Every write is snapshotted; undo with divi_snapshots. Use design tokens from divi_design_get instead of hard-coded colors. For plain WordPress jobs (post titles, categories, media, menus, site title) use the wp_* tools.',
   },
 );
 
@@ -51,6 +52,7 @@ if (config.toolsets.has('design')) registerDesignTools(server, ctx);
 if (config.toolsets.has('theme-builder')) registerThemeBuilderTools(server, ctx);
 if (config.toolsets.has('seo')) registerSeoTools(server, ctx);
 if (config.toolsets.has('transfer') && config.sites.size > 1) registerTransferTools(server, ctx);
+if (config.toolsets.has('wordpress')) registerWordPressTools(server, ctx);
 
 await server.connect(new StdioServerTransport());
 

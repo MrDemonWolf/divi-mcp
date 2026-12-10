@@ -13,7 +13,7 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Features
 
-- **Small tool surface** - 14 tools (about 16 KB of definitions), grouped into toolsets.
+- **Small tool surface** - 18 tools (19 with several sites), grouped into toolsets you can switch off with `DIVI_MCP_TOOLSETS`.
 - **Tree editing** - Outline a page, find blocks by module, label or text, then set attrs, insert, replace, remove or move by path.
 - **Lossless** - Blocks you didn't touch keep their exact bytes.
 - **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
@@ -28,6 +28,8 @@ affiliated with or endorsed by Elegant Themes.
 - **Runs anywhere WordPress does** - MySQL hosts, LocalWP, wp-env, and SQLite sites like WordPress Studio.
 - **Native Divi** - Cache flush and design data go through Divi's own APIs.
 - **Many sites** - Named site profiles in one server.
+- **Everyday WordPress too** - Posts and pages (titles, slugs, status, excerpts), categories and tags, media uploads with alt text, navigation menus, and the site title, through core WordPress REST. Divi layouts stay with the Divi tools, so they are always validated and snapshotted.
+- **Easy updates** - The WordPress plugin updates from the Plugins screen like any other.
 
 ## Getting Started
 
