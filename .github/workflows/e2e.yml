@@ -3,7 +3,8 @@ name: E2E
 # Live end-to-end suite on wp-env (WordPress + Divi + Rank Math + MCP Adapter).
 # Divi is licensed software and is not in this repository. Set the repository
 # secret DIVI_ZIP_URL to a private, expiring download link for the Divi zip
-# (e.g. a presigned storage URL). Without it, pull requests report a skip
+# (e.g. a presigned storage URL, or a Google Drive direct-download link:
+# https://drive.usercontent.google.com/download?id=<FILE_ID>&export=download&confirm=t). Without it, pull requests report a skip
 # (forks never get secrets), but main, the nightly run and manual runs fail:
 # a green main must mean the live Divi suite actually ran.
 
@@ -54,6 +55,11 @@ jobs:
         if: env.DIVI_ZIP_URL != ''
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/Divi.zip" "$DIVI_ZIP_URL"
+          # A bad share link (Drive, Dropbox) returns an HTML page with HTTP 200.
+          if ! unzip -tq "$RUNNER_TEMP/Divi.zip" >/dev/null 2>&1; then
+            echo "::error title=Divi zip::DIVI_ZIP_URL did not return a zip. For Google Drive use https://drive.usercontent.google.com/download?id=<FILE_ID>&export=download&confirm=t with link sharing on."
+            exit 1
+          fi
           echo "DIVI_ZIP=$RUNNER_TEMP/Divi.zip" >> "$GITHUB_ENV"
       - name: Install and build
         if: env.DIVI_ZIP_URL != ''
