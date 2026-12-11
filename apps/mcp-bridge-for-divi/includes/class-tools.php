@@ -1038,4 +1038,54 @@ final class Tools {
 			'linked' => (bool) $meta['global'],
 		) + $res + array( 'validation' => $validation );
 	}
+
+	/**
+	 * Secure Custom Fields: list / export / import / values / set.
+	 *
+	 * @param array<string, mixed> $a Input.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function fields( array $a ) {
+		$action = (string) ( $a['action'] ?? '' );
+		$reason = isset( $a['reason'] ) ? (string) $a['reason'] : null;
+		switch ( $action ) {
+			case 'list':
+				return Rest::fields_list();
+			case 'export':
+				return Rest::fields_export( self::req( array( 'keys' => (array) ( $a['keys'] ?? array() ) ) ) );
+			case 'import':
+				if ( empty( $a['items'] ) || ! is_array( $a['items'] ) ) {
+					return new WP_Error( 'mdw_dmcp_bad_request', 'import needs items (the shape export returns)', array( 'status' => 400 ) );
+				}
+				return Rest::fields_import(
+					self::req(
+						array(
+							'items'   => $a['items'],
+							'dry_run' => false !== ( $a['dry_run'] ?? true ),
+							'reason'  => $reason ?? 'import',
+						)
+					)
+				);
+			case 'values':
+				if ( ! isset( $a['id'] ) ) {
+					return new WP_Error( 'mdw_dmcp_bad_request', 'values needs id', array( 'status' => 400 ) );
+				}
+				return Rest::fields_values( self::req( array( 'id' => (int) $a['id'] ) ) );
+			case 'set':
+				if ( ! isset( $a['id'], $a['values'] ) || empty( $a['checksum'] ) ) {
+					return new WP_Error( 'mdw_dmcp_bad_request', 'set needs id, values and checksum (from action=values)', array( 'status' => 400 ) );
+				}
+				return Rest::fields_set(
+					self::req(
+						array(
+							'id'                => (int) $a['id'],
+							'values'            => $a['values'],
+							'expected_checksum' => (string) $a['checksum'],
+							'reason'            => $reason ?? 'set fields',
+						)
+					)
+				);
+		}
+		return new WP_Error( 'mdw_dmcp_bad_request', 'action must be list, export, import, values or set', array( 'status' => 400 ) );
+	}
 }

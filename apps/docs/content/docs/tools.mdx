@@ -3,9 +3,9 @@ title: Tools
 description: Every divi_* tool, what it does, and its key parameters.
 ---
 
-divi-mcp keeps the tool surface small: 20 tools in seven toolsets, or 21 when several sites are configured (`divi_transfer` only loads then). `divi_setup` replaces them all when no site is configured. Every tool except `divi_transfer` takes an optional `site` (a profile name from `sites.json`); leave it out to use the default site.
+divi-mcp keeps the tool surface small: 21 tools in eight toolsets, or 22 when several sites are configured (`divi_transfer` only loads then). `divi_setup` replaces them all when no site is configured. Every tool except `divi_transfer` takes an optional `site` (a profile name from `sites.json`); leave it out to use the default site.
 
-Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,library,theme-builder,seo,transfer,wordpress`.
+Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,library,theme-builder,seo,transfer,wordpress,fields`.
 
 | Tool | Toolset | Reads or writes |
 |---|---|---|
@@ -25,6 +25,7 @@ Turn toolsets off with `DIVI_MCP_TOOLSETS`. The default is `pages,design,library
 | [`divi_theme_builder`](#divi_theme_builder) | theme-builder | Read, write |
 | [`divi_seo`](#divi_seo) | seo | Read, write |
 | [`divi_transfer`](#divi_transfer) | transfer (2+ sites) | Write |
+| [`scf_fields`](#scf_fields) | fields | Read, preview, write |
 | [`wp_site`](#wp_site) | wordpress | Read, write |
 | [`wp_content`](#wp_content) | wordpress | Read, write, trash |
 | [`wp_terms`](#wp_terms) | wordpress | Read, write |
@@ -237,7 +238,30 @@ The `wordpress` toolset covers the everyday jobs around a Divi site through core
 
 Divi layouts stay with the `divi_page_*` tools, which validate and snapshot every change. The WordPress tools do not take snapshots.
 
-### wp_site
+### scf_fields
+
+Secure Custom Fields (SCF, or ACF) definitions and values, through SCF's own API. Needs SCF active on the site; otherwise it answers that SCF is not active.
+
+| Action | Does |
+|---|---|
+| `list` | Field groups with their fields, SCF post types and taxonomies |
+| `export` | Full definitions in the shape SCF's Tools screen exports (`keys`, or all) |
+| `import` | Creates or updates definitions. Previews by default; `dry_run: false` applies. Takes a site-wide snapshot first: undo with `divi_snapshots id=0` |
+| `values` | A post's applicable fields with their raw values and a checksum |
+| `set` | Changes values by field name, with that checksum. SCF validates each value; the old values are snapshotted (undo with `divi_snapshots id=<post>`) and the new ones read back |
+
+| Param | Values |
+|---|---|
+| `keys` | `export`: definition keys |
+| `items` | `import`: up to 50 definitions. Keys start `group_` (fields `field_`), `post_type_` or `taxonomy_` |
+| `dry_run` | `import`: `false` to apply |
+| `id` | `values`, `set`: post id |
+| `values` | `set`: field name to value. Single-value field types only (text, number, select, image, relationship and so on); repeaters, groups and flexible content are refused |
+| `checksum` | `set`: from `values`; refused if the values changed since |
+
+Importing and exporting need SCF's own capability (`manage_options` by default). Reading and setting values needs edit rights on the post.
+
+## wp_site
 
 | `action` | Does |
 |---|---|

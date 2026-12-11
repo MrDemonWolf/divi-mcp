@@ -44,6 +44,7 @@ The user needs `edit_posts` to reach the endpoint. Each tool then checks the sam
 | Theme Builder templates and layouts | The rights to manage the Theme Builder |
 | Global colors, variables and presets | The rights to manage the site design |
 | SEO canonical and noindex | Edit rights on other users' posts |
+| Import or export SCF definitions | Secure Custom Fields' own capability (`manage_options` by default) |
 
 ## Tools
 
@@ -52,12 +53,13 @@ The user needs `edit_posts` to reach the endpoint. Each tool then checks the sam
 | `divi-mcp-handshake` | Plugin, WordPress, Divi and MCP Adapter versions |
 | `divi-mcp-page-list`, `divi-mcp-page-get`, `divi-mcp-page-find` | List pages, read one (outline, node, markup, rendered, validate), find blocks |
 | `divi-mcp-page-edit`, `divi-mcp-page-write`, `divi-mcp-page-create` | Edit with ops, replace markup, create or duplicate |
-| `divi-mcp-snapshots` | List and restore snapshots |
+| `divi-mcp-snapshots` | List, preview and restore snapshots |
 | `divi-mcp-design-get`, `divi-mcp-design-set`, `divi-mcp-presets` | Design system |
 | `divi-mcp-cache-flush` | Clear Divi's generated CSS |
 | `divi-mcp-theme-builder` | Headers, bodies and footers |
 | `divi-mcp-seo` | SEO fields, single and bulk |
 | `divi-mcp-library` | Divi Library list, save and insert |
+| `divi-mcp-fields` | Secure Custom Fields definitions and values (when SCF is active) |
 
 They behave like the `divi_*` tools in [Tools](/docs/tools): the same checksums, structure checks and snapshots, and byte-identical results. `divi-mcp-page-get` returns JSON with a `checksum` field and the outline in `text`. Lists come wrapped in an object, for example `{ "snapshots": [...] }`.
 

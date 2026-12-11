@@ -57,7 +57,7 @@ ok(unauth.status === 401 || unauth.status === 403, `an unauthenticated request i
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-const want = ['cache-flush', 'design-get', 'design-set', 'handshake', 'library', 'page-create', 'page-edit', 'page-find', 'page-get', 'page-list', 'page-write', 'presets', 'seo', 'snapshots', 'theme-builder'].map((n) => `divi-mcp-${n}`);
+const want = ['cache-flush', 'design-get', 'design-set', 'fields', 'handshake', 'library', 'page-create', 'page-edit', 'page-find', 'page-get', 'page-list', 'page-write', 'presets', 'seo', 'snapshots', 'theme-builder'].map((n) => `divi-mcp-${n}`);
 ok(JSON.stringify(names) === JSON.stringify(want), `${tools.length} tools, ${(JSON.stringify(tools).length / 1024).toFixed(1)} KB of definitions`);
 ok(tools.find((t) => t.name === 'divi-mcp-page-get')?.annotations?.readOnlyHint === true, 'read-only tools carry readOnlyHint');
 
@@ -199,6 +199,8 @@ if (!process.env.E2E_NO_WPCLI) {
   ok(!(await callAs(editor, 'page-get', { id })).error, 'an Editor can still read ordinary pages');
   const ds = await callAs(editor, 'design-set', { colors: { 'gcid-e2e-remote': { color: '#000000', label: 'x' } } });
   ok(ds.error, 'an Editor cannot change global design');
+  const fi = await callAs(editor, 'fields', { action: 'import', items: [{ key: 'group_e2e_remote_ed', title: 'x', fields: [] }], dry_run: false });
+  ok(fi.error, 'an Editor cannot import SCF definitions');
   await editor.close();
   let subRefused = false;
   try {
@@ -212,6 +214,25 @@ if (!process.env.E2E_NO_WPCLI) {
   wp('user', 'delete', 'e2e_remote_editor', '--yes', '--reassign=1');
   wp('user', 'delete', 'e2e_remote_sub', '--yes', '--reassign=1');
   if (gid) wp('post', 'delete', String(gid), '--force');
+}
+
+// --- Secure Custom Fields (when SCF is active) ---
+const scf = await call('fields', { action: 'list' });
+if (scf.error && /not active/.test(scf.text)) {
+  console.log('SKIP  Secure Custom Fields is not active');
+} else {
+  const group = { key: 'group_e2e_remote', title: 'E2E remote fields', location: [[{ param: 'post_type', operator: '==', value: 'page' }]],
+    fields: [{ key: 'field_e2e_remote_tag', name: 'e2e_remote_tag', label: 'Tag', type: 'text' }] };
+  const plan = await call('fields', { action: 'import', items: [group] });
+  ok(plan.json?.dry_run && plan.json?.plan?.[0]?.action === 'create', 'SCF import previews by default');
+  const applied = await call('fields', { action: 'import', items: [group], dry_run: false, reason: 'e2e-remote' });
+  ok(!applied.error && applied.json?.snapshot_id, `SCF import applied, snapshot #${applied.json?.snapshot_id}`);
+  const vals = await call('fields', { action: 'values', id });
+  ok(vals.json?.fields?.some((f) => f.name === 'e2e_remote_tag'), 'the page lists the imported field');
+  const set = await call('fields', { action: 'set', id, values: { e2e_remote_tag: 'howl' }, checksum: vals.json?.checksum });
+  ok(!set.error && set.json?.stored?.e2e_remote_tag === 'howl', 'field value set and read back over HTTP');
+  const undo = await call('snapshots', { id: 0, restore: applied.json?.snapshot_id });
+  ok(!undo.error && !(await call('fields', { action: 'list' })).json?.groups?.some((g) => g.key === 'group_e2e_remote'), 'restoring the import snapshot removes the field group');
 }
 
 // --- Clean up the pages this run made ---

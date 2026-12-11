@@ -99,6 +99,16 @@ final class Snapshots {
 	 * @return int|\WP_Error Snapshot id.
 	 */
 	public static function create_design( array $state, string $reason ) {
+		return self::create_site( 'design', $state, $reason );
+	}
+
+	/**
+	 * Site-wide snapshot of some kind ("design", "fields"), post_parent 0.
+	 *
+	 * @param array<string,mixed> $state What a restore needs.
+	 * @return int|\WP_Error Snapshot id.
+	 */
+	public static function create_site( string $kind, array $state, string $reason ) {
 		$id = wp_insert_post(
 			array(
 				'post_type'   => self::POST_TYPE,
@@ -112,7 +122,7 @@ final class Snapshots {
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
-		add_post_meta( $id, '_mdw_dmcp_kind', 'design', true );
+		add_post_meta( $id, '_mdw_dmcp_kind', $kind, true );
 		add_post_meta( $id, '_mdw_dmcp_meta', wp_slash( wp_json_encode( $state ) ), true );
 		return $id;
 	}

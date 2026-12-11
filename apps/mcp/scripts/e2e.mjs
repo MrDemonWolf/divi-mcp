@@ -275,6 +275,54 @@ ok(((await call('wp_menus', { action: 'items', menu: menu.id })).json ?? []).len
 const trashed = await call('wp_content', { action: 'trash', type: 'post', id: wpPost.json?.id });
 ok(trashed.json?.status === 'trash', 'wp_content moves the post to the Trash');
 
+// --- Secure Custom Fields: definitions and values, with undo ---
+const scf = await call('scf_fields', { action: 'list' });
+if (scf.error && /not active/.test(scf.text)) {
+  console.log('SKIP  scf_fields (Secure Custom Fields is not active on this site)');
+} else {
+  ok(!scf.error && scf.json?.version, `scf_fields lists definitions (SCF ${scf.json?.version})`);
+  const tag = Date.now().toString(36);
+  const group = {
+    key: `group_dmcp_${tag}`, title: 'divi-mcp e2e fields', active: true,
+    location: [[{ param: 'post_type', operator: '==', value: 'page' }]],
+    fields: [
+      { key: `field_dmcp_tagline_${tag}`, label: 'Tagline', name: `dmcp_tagline_${tag}`, type: 'text' },
+      { key: `field_dmcp_seats_${tag}`, label: 'Seats', name: `dmcp_seats_${tag}`, type: 'number', min: 1 },
+    ],
+  };
+  const cpt = { key: `post_type_dmcp_${tag}`, title: 'Events', post_type: `dmcp_ev_${tag}`.slice(0, 20), active: true, labels: { name: 'Events', singular_name: 'Event' }, public: true };
+  const plan = await call('scf_fields', { action: 'import', items: [group, cpt] });
+  ok(!plan.error && plan.json?.dry_run && plan.json.plan.every((p) => p.action === 'create'), 'scf import previews by default (both would be created)');
+  const imp = await call('scf_fields', { action: 'import', items: [group, cpt], dry_run: false, reason: 'e2e' });
+  ok(!imp.error && imp.json?.snapshot_id, `scf import applied with a site snapshot (#${imp.json?.snapshot_id})`);
+  const listed = (await call('scf_fields', { action: 'list' })).json;
+  ok(listed?.groups?.some((g) => g.key === group.key && g.fields.length === 2) && listed?.post_types?.some((p) => p.key === cpt.key), 'the new field group and post type are listed');
+  const exp = await call('scf_fields', { action: 'export', keys: [group.key] });
+  ok(exp.json?.items?.[0]?.fields?.length === 2, 'export returns the group with its fields');
+
+  const vals = await call('scf_fields', { action: 'values', id });
+  const tagline = `dmcp_tagline_${tag}`;
+  ok(vals.json?.fields?.some((f) => f.name === tagline && f.writable) && /^[0-9a-f]{64}$/.test(vals.json?.checksum ?? ''), 'a page shows the applicable fields and a checksum');
+  const stale = await call('scf_fields', { action: 'set', id, values: { [tagline]: 'x' }, checksum: '0'.repeat(64) });
+  ok(stale.error && /changed since/.test(stale.text), 'a set with a stale checksum is refused');
+  const bad = await call('scf_fields', { action: 'set', id, values: { [`dmcp_seats_${tag}`]: 0 }, checksum: vals.json.checksum });
+  ok(bad.error && /dmcp_seats/.test(bad.text), 'SCF validation refuses a value below the field minimum');
+  const set = await call('scf_fields', { action: 'set', id, values: { [tagline]: 'Howl & prowl "quoted"', [`dmcp_seats_${tag}`]: 12 }, checksum: vals.json.checksum, reason: 'e2e' });
+  ok(!set.error && set.json?.stored?.[tagline] === 'Howl & prowl "quoted"' && Number(set.json?.stored?.[`dmcp_seats_${tag}`]) === 12 && !set.json?.unverified?.length, 'set stores and reads back both values');
+  const undoVals = await call('divi_snapshots', { id, restore: set.json?.snapshot_id });
+  const after = (await call('scf_fields', { action: 'values', id })).json;
+  ok(!undoVals.error && after?.fields?.find((f) => f.name === tagline)?.value === null, 'restoring the snapshot removes the values again');
+
+  const renamed = { ...group, title: 'divi-mcp e2e fields (renamed)' };
+  const upd = await call('scf_fields', { action: 'import', items: [renamed] });
+  ok(upd.json?.plan?.[0]?.action === 'update', 'importing a changed group previews as an update');
+  const preview = await call('divi_snapshots', { id: 0, preview: imp.json.snapshot_id });
+  ok(preview.json?.trashes?.includes(group.key), 'previewing the import snapshot lists what a restore would remove');
+  const undoImp = await call('divi_snapshots', { id: 0, restore: imp.json.snapshot_id });
+  const gone = (await call('scf_fields', { action: 'list' })).json;
+  ok(!undoImp.error && !gone?.groups?.some((g) => g.key === group.key) && !gone?.post_types?.some((p) => p.key === cpt.key), 'restoring the import snapshot removes the group and post type it created');
+}
+
 // --- Checks that need WP-CLI on the wp-env site (skipped with E2E_NO_WPCLI=1) ---
 if (!process.env.E2E_NO_WPCLI) {
   const wp = (...args) =>

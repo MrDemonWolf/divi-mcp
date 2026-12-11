@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { type Config, loadConfig, setupGuide } from './config.js';
 import { registerDesignTools } from './tools/design.js';
+import { registerFieldTools } from './tools/fields.js';
 import { registerLibraryTools } from './tools/library.js';
 import { registerPageTools } from './tools/pages.js';
 import { registerSeoTools } from './tools/seo.js';
@@ -55,6 +56,7 @@ if (config.toolsets.has('theme-builder')) registerThemeBuilderTools(server, ctx)
 if (config.toolsets.has('seo')) registerSeoTools(server, ctx);
 if (config.toolsets.has('transfer') && config.sites.size > 1) registerTransferTools(server, ctx);
 if (config.toolsets.has('wordpress')) registerWordPressTools(server, ctx);
+if (config.toolsets.has('fields')) registerFieldTools(server, ctx);
 
 await server.connect(new StdioServerTransport());
 

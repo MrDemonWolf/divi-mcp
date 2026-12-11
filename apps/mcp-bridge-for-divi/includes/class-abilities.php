@@ -287,6 +287,24 @@ final class Abilities {
 		return 'insert' !== $action || ( isset( $a['id'] ) && self::can_edit_id( $a['id'] ) );
 	}
 
+	/**
+	 * Permission for divi-mcp/fields: SCF's capability for definitions,
+	 * edit rights on the post for values.
+	 *
+	 * @param mixed $input Input.
+	 */
+	public static function can_fields( $input ): bool {
+		$a      = self::in( $input );
+		$action = $a['action'] ?? '';
+		if ( in_array( $action, array( 'values', 'set' ), true ) ) {
+			return isset( $a['id'] ) && self::can_edit_id( $a['id'] );
+		}
+		if ( in_array( $action, array( 'export', 'import' ), true ) ) {
+			return Fields::can_manage();
+		}
+		return current_user_can( 'edit_posts' );
+	}
+
 	// ---------- definitions ----------
 
 	/**
@@ -569,7 +587,7 @@ final class Abilities {
 			),
 			'divi-mcp/snapshots'     => array(
 				'label'       => 'Snapshots',
-				'description' => 'List a page\'s automatic snapshots (kind "content" for page edits, "meta" for SEO changes), preview a restore, or restore one. preview=<snapshot id> changes nothing: it shows the blocks a restore would remove and add, structure errors before and after, and restore_with (the args for the restore, including the checksum, so the restore fails if the page changes after review). Content restores need the page\'s current checksum; SEO restores do not. A restore is itself snapshotted, so it can be undone.',
+				'description' => 'List a page\'s automatic snapshots (kind "content" for page edits, "meta" for SEO and field value changes; id=0 lists site-wide "design" and "fields" snapshots), preview a restore, or restore one. preview=<snapshot id> changes nothing: it shows the blocks a restore would remove and add, structure errors before and after, and restore_with (the args for the restore, including the checksum, so the restore fails if the page changes after review). Content restores need the page\'s current checksum; SEO restores do not. A restore is itself snapshotted, so it can be undone.',
 				'input'       => self::obj(
 					array(
 						'id'       => self::int( 'Page id, or 0 for site-wide design snapshots' ),
@@ -756,6 +774,41 @@ final class Abilities {
 				'output'      => self::obj( array() ),
 				'permission'  => array( self::class, 'can_library' ),
 				'execute'     => array( Tools::class, 'library' ),
+			),
+			'divi-mcp/fields'        => array(
+				'label'       => 'Secure Custom Fields',
+				'description' => 'Secure Custom Fields (SCF/ACF) data model and values. list: field groups with their fields, SCF post types and taxonomies. export: full definitions (keys, or all) as SCF\'s Tools screen exports them. import: create or update definitions (items in the export shape; field group keys start group_, fields field_, post types post_type_, taxonomies taxonomy_); previews by default (dry_run: false applies) and takes a site-wide snapshot first: undo with divi-mcp-snapshots id=0. values: a post\'s applicable fields with raw values and a checksum. set: change values by field name (single-value field types only) with that checksum; SCF validates each value, the change is snapshotted (undo with divi-mcp-snapshots id=<post>) and read back.',
+				'input'       => self::obj(
+					array(
+						'action'   => self::str( '', array( 'list', 'export', 'import', 'values', 'set' ) ),
+						'keys'     => array(
+							'type'        => 'array',
+							'items'       => self::str(),
+							'description' => 'export: definition keys; omit for all',
+						),
+						'items'    => array(
+							'type'        => 'array',
+							'items'       => array( 'type' => 'object' ),
+							'maxItems'    => 50,
+							'description' => 'import: definitions in the export shape',
+						),
+						'dry_run'  => array(
+							'type'        => 'boolean',
+							'description' => 'import: false applies; default true previews',
+						),
+						'id'       => self::int( 'values/set: post id' ),
+						'values'   => array(
+							'type'        => 'object',
+							'description' => 'set: field name => value',
+						),
+						'checksum' => self::str( 'set: checksum from action=values' ),
+						'reason'   => self::str(),
+					),
+					array( 'action' )
+				),
+				'output'      => self::obj( array() ),
+				'permission'  => array( self::class, 'can_fields' ),
+				'execute'     => array( Tools::class, 'fields' ),
 			),
 		);
 	}

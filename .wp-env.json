@@ -7,7 +7,8 @@
   ],
   "plugins": [
     "./apps/mcp-bridge-for-divi",
-    "https://downloads.wordpress.org/plugin/mcp-adapter.0.7.2.zip"
+    "https://downloads.wordpress.org/plugin/mcp-adapter.0.7.2.zip",
+    "https://downloads.wordpress.org/plugin/secure-custom-fields.6.9.10.zip"
   ],
   "config": {
     "WP_DEBUG": true,

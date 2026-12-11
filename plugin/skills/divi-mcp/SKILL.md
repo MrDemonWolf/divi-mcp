@@ -54,6 +54,10 @@ Read tokens with `divi_design_get` and use them instead of hard-coded values. `d
 
 `divi_library list` shows saved items. `save` with `id`, `path` and `checksum` stores a page block; `global: true` also swaps that block for a `divi/global-layout` reference, so the page follows later edits to the item. `insert` adds an item under a parent path (`"0"` is the top of the page): global items go in as references, others as copies. To change a global item, edit it with `divi_page_get` / `divi_page_edit` using the library id; every page that references it changes. Don't edit the reference block's attrs by hand.
 
+## Secure Custom Fields
+
+`scf_fields` works when Secure Custom Fields (or ACF) is active. `list` shows field groups, SCF post types and taxonomies; `export` returns definitions in SCF's export shape. To add or change definitions, `import` them: it previews first, so check the plan, then repeat with `dry_run: false`. Undo an import with `divi_snapshots id=0`. For values, read `values` (gives a checksum), then `set` by field name with that checksum. Only single-value fields can be set; SCF's own validation applies.
+
 ## Connected over HTTP (divi-mcp-* tools)
 
 When the site serves the tools itself (MCP Adapter endpoint), the names use dashes: `divi-mcp-page-get`, `divi-mcp-page-edit`, `divi-mcp-snapshots`, and so on. Everything above applies, with three differences: `divi-mcp-page-get` returns JSON whose `checksum` field is the one to pass back and whose `text` is the outline; lists come wrapped (`{ "snapshots": [...] }`, `{ "items": [...] }`, `{ "pages": [...] }`); and there is no transfer or `wp_*` tool (use the site's core WordPress abilities for plain WordPress jobs).

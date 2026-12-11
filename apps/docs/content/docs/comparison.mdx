@@ -9,7 +9,7 @@ We built divi-mcp after using DiviOps as a reference. The DiviOps figures below 
 
 | Area | DiviOps | divi-mcp |
 |---|---|---|
-| Tools | 142 tools, about 133 KB of definitions | 20 tools in seven toolsets (21 with several sites) |
+| Tools | 142 tools, about 133 KB of definitions | 21 tools in eight toolsets (22 with several sites) |
 | Editing | Raw markup and string search for sections | JSON tree with path-addressed operations |
 | Concurrency | Checksum optional; section tools have none | Checksum required on every write, plus a per-post lock |
 | Snapshots | Opt-in, never pruned (pruning is Pro) | Every write; pruned daily (25 per post or 30 days, at least 5 kept) |
@@ -19,6 +19,7 @@ We built divi-mcp after using DiviOps as a reference. The DiviOps figures below 
 | Header and footer between sites | Pro; no remapping of colors, presets or variables | Carries its design tokens, presets and images, and remaps them |
 | Multi-page SEO | Pro; Rank Math pinned to two versions; no Yoast | Rank Math, Yoast SEO, The SEO Framework, SEOPress, detected by what is active |
 | Divi Library | List, read and save items; preview component slots | List, save (optionally as a global item linked back into the page), insert as copies or live references, edit with snapshots; transfer expands references. Component slots are not edited separately yet |
+| Secure Custom Fields | Field group export, import and sync through WP-CLI; text values only | Export, import (previewed, snapshotted, undoable) of field groups, post types and taxonomies through SCF's API; validated, checksum-guarded value edits for single-value field types. No WP-CLI needed |
 | Sites | One per server | Named site profiles in one server |
 | Structure validation | None | Every write checked against Divi's module catalog |
 

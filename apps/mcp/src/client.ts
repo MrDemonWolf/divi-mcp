@@ -53,7 +53,7 @@ export type SeoField = 'title' | 'description' | 'focus_keyword' | 'canonical' |
 
 export interface Snapshot {
   id: number;
-  kind?: 'content' | 'meta' | 'design';
+  kind?: 'content' | 'meta' | 'design' | 'fields';
   post_id: number;
   date: string;
   reason: string;
@@ -235,6 +235,21 @@ export class WpClient {
   }
   librarySave(body: { name: string; content: string; layout_type: string; scope: string; width: string; module?: string; categories?: string[] }) {
     return this.request<WriteResult & { item: LibraryItem }>('POST', '/library', body);
+  }
+  fields() {
+    return this.request<Record<string, unknown>>('GET', '/fields');
+  }
+  fieldsExport(keys: string[]) {
+    return this.request<{ items: Record<string, unknown>[]; unknown: string[] }>('GET', '/fields/export', undefined, keys.length ? { keys: keys.join(',') } : undefined);
+  }
+  fieldsImport(items: unknown[], dryRun: boolean, reason?: string) {
+    return this.request<Record<string, unknown>>('POST', '/fields/import', { items, dry_run: dryRun, reason });
+  }
+  fieldValues(id: number) {
+    return this.request<{ id: number; fields: Record<string, unknown>[]; checksum: string }>('GET', `/posts/${id}/fields`);
+  }
+  fieldsSet(id: number, values: Record<string, unknown>, expectedChecksum: string, reason?: string) {
+    return this.request<Record<string, unknown>>('PUT', `/posts/${id}/fields`, { values, expected_checksum: expectedChecksum, reason });
   }
   flushCache(postId?: number) {
     return this.request<{ flushed: string }>('POST', '/cache/flush', postId ? { post_id: postId } : {});

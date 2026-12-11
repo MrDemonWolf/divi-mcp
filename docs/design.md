@@ -53,6 +53,7 @@ for localhost / `.local` / `.test`, or a site with `allowInsecure`.
 | `divi_presets` (list / import / update) | design |
 | `divi_library` (list / save / insert; global items as `divi/global-layout` references) | library |
 | `divi_transfer` (plan / apply, needs 2+ sites) | transfer |
+| `scf_fields` (list / export / import / values / set; needs Secure Custom Fields) | fields |
 | `wp_site`, `wp_content`, `wp_terms`, `wp_media`, `wp_menus` (core REST, no bridge needed) | wordpress |
 
 Verified live with `bun run e2e` on wp-env (MySQL) and WordPress Studio
@@ -86,10 +87,10 @@ MCP client ──HTTP (Streamable HTTP)──► /wp-json/mdw-divi-mcp/v1/mcp
   exactly as before (the REST routes the Node server uses are unchanged).
   Pinned and tested: MCP Adapter 0.7.2.
 - **Server:** id `divi-mcp`, route `mdw-divi-mcp/v1/mcp`, instructions like the
-  Node server's. It exposes exactly 15 abilities (`divi-mcp/handshake`,
+  Node server's. It exposes exactly 16 abilities (`divi-mcp/handshake`,
   `page-list`, `page-get`, `page-find`, `page-edit`, `page-write`,
   `page-create`, `snapshots`, `design-get`, `design-set`, `presets`,
-  `cache-flush`, `theme-builder`, `seo`, `library`); the adapter names the
+  `cache-flush`, `theme-builder`, `seo`, `library`, `fields`); the adapter names the
   tools `divi-mcp-page-get` and so on. `divi_transfer` and the `wp_*` tools are
   not ported: core WordPress abilities cover plain WordPress work.
 - **Auth:** the adapter's default, a logged-in user or an Application Password
@@ -143,9 +144,10 @@ The plugin serves Divi's own catalog (`ModuleRegistration::get_all_core_modules_
 - Global-layout guard: edits refuse `set_attrs`, `insert` and `move` into a `divi/global-layout` link; detaching (remove/replace) still works.
 - New pages, copies and Library items are created as drafts and only get their requested status after the content is stored and verified. SEO writes and SEO restores share a per-post lock. The SQLite write lock takes over an expired row with one conditional `UPDATE`.
 - REST routes declare typed `args`; the updater accepts only this repository's release assets.
+- Secure Custom Fields (`scf_fields`, `Fields` class): definitions go through SCF's own internal-post-type import/export (the same path as SCF's Tools screen), previewed by default and snapshotted site-wide (`kind=fields`; a restore re-imports the previous definitions and trashes the ones the import created). Values: only single-value field types, validated with `acf_validate_value`, checksum-guarded, snapshotted as post meta and read back. Definitions need SCF's capability setting; values need `edit_post` and refuse protected keys.
 - Remote HTTP is done through the MCP Adapter (above). OAuth waits for the adapter (upstream PR #437).
 
-**Not planned:** FluentCart tools.
+**Not planned:** FluentCart tools. Repeater, group and flexible-content values in `scf_fields set`.
 
 ## Prior art (researched 2026-12-10)
 

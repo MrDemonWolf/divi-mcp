@@ -13,7 +13,7 @@ affiliated with or endorsed by Elegant Themes.
 
 ## Features
 
-- **Small tool surface** - 20 tools (21 with several sites), grouped into toolsets you can switch off with `DIVI_MCP_TOOLSETS`.
+- **Small tool surface** - 21 tools (22 with several sites), grouped into toolsets you can switch off with `DIVI_MCP_TOOLSETS`.
 - **Tree editing** - Outline a page, find blocks by module, label or text, then set attrs, insert, replace, remove or move by path.
 - **Lossless** - Blocks you didn't touch keep their exact bytes.
 - **Safe writes** - Checksum guard, MySQL lock, automatic snapshot, read-back check, revert on mismatch.
@@ -75,7 +75,7 @@ Sites without pretty permalinks use `https://example.com/?rest_route=/mdw-divi-m
 }
 ```
 
-The endpoint offers the page, design, Theme Builder, SEO and Library tools (named `divi-mcp-page-get` and so on) with the same checksums, structure checks and snapshots. Cross-site transfer and the plain WordPress tools stay in the local server. OAuth sign-in will come from the MCP Adapter. Without the adapter, the plugin works exactly as before.
+The endpoint offers the page, design, Theme Builder, SEO, Library and Secure Custom Fields tools (named `divi-mcp-page-get` and so on) with the same checksums, structure checks and snapshots. Cross-site transfer and the plain WordPress tools stay in the local server. OAuth sign-in will come from the MCP Adapter. Without the adapter, the plugin works exactly as before.
 
 ## Development
 

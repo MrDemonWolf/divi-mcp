@@ -49,6 +49,11 @@ final class Rest {
 		self::route( '/library', WP_REST_Server::READABLE, 'library_list', static fn() => self::type_cap( Library::POST_TYPE, 'edit_posts' ) );
 		self::route( '/library', WP_REST_Server::CREATABLE, 'library_save', static fn() => self::type_cap( Library::POST_TYPE, 'create_posts' ) && self::type_cap( Library::POST_TYPE, 'publish_posts' ) );
 		self::route( '/schema', WP_REST_Server::READABLE, 'schema', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/fields', WP_REST_Server::READABLE, 'fields_list', static fn() => current_user_can( 'edit_posts' ) );
+		self::route( '/fields/export', WP_REST_Server::READABLE, 'fields_export', array( Fields::class, 'can_manage' ) );
+		self::route( '/fields/import', WP_REST_Server::CREATABLE, 'fields_import', array( Fields::class, 'can_manage' ) );
+		self::route( "/posts/$id/fields", WP_REST_Server::READABLE, 'fields_values', array( self::class, 'can_edit_post' ) );
+		self::route( "/posts/$id/fields", WP_REST_Server::EDITABLE, 'fields_set', array( self::class, 'can_edit_post' ) );
 		self::route( '/theme-builder', WP_REST_Server::READABLE, 'tb_list', array( ThemeBuilder::class, 'can_manage' ) );
 		self::route( '/theme-builder/templates', WP_REST_Server::CREATABLE, 'tb_save', array( ThemeBuilder::class, 'can_manage' ) );
 	}
@@ -103,6 +108,9 @@ final class Rest {
 		'presets_used'     => array( 'id' ),
 		'library_list'     => array( 'type', 'scope', 'search' ),
 		'library_save'     => array( 'content', 'name', 'layout_type', 'scope', 'width', 'module', 'categories' ),
+		'fields_values'    => array( 'id' ),
+		'fields_set'       => array( 'id', 'expected_checksum', 'reason' ),
+		'fields_import'    => array( 'reason' ),
 	);
 
 	private static function route( string $path, string $methods, string $cb, callable $perm ): void {
@@ -187,7 +195,10 @@ final class Rest {
 		if ( ! $snap ) {
 			return false;
 		}
-		return 'design' === $snap['kind'] ? Design::can_manage() : self::can_edit( $snap['post_id'] );
+		if ( 'design' === $snap['kind'] ) {
+			return Design::can_manage();
+		}
+		return 'fields' === $snap['kind'] ? Fields::can_manage() : self::can_edit( $snap['post_id'] );
 	}
 
 	/** Read the source, and be allowed to create that type (publishing needs publish rights). */
@@ -540,9 +551,13 @@ final class Rest {
 			$res = Design::restore( $snap['meta'] );
 			return is_wp_error( $res ) ? $res : array( 'kind' => 'design' ) + $res;
 		}
+		if ( 'fields' === $snap['kind'] ) {
+			return Fields::restore( $snap['meta'] );
+		}
 		if ( 'meta' === $snap['kind'] ) {
 			$provider = Seo::provider();
-			if ( $provider && ! Seo::can_edit_advanced( $provider['id'] ) ) {
+			$seo_keys = $provider ? array_intersect( array_keys( $snap['meta'] ), Seo::meta_keys() ) : array();
+			if ( $seo_keys && ! Seo::can_edit_advanced( $provider['id'] ) ) {
 				return new WP_Error( 'mdw_dmcp_seo_forbidden', 'Restoring SEO fields (which include canonical and noindex) needs the SEO plugin\'s advanced-settings permission.', array( 'status' => 403 ) );
 			}
 			// A meta snapshot (SEO fields): snapshot the current values, then put
@@ -603,6 +618,13 @@ final class Rest {
 			'post_id'     => $id,
 			'kind'        => $snap['kind'],
 		);
+		if ( 'fields' === $snap['kind'] ) {
+			return $out + array(
+				'restores' => array_column( (array) ( $snap['meta']['previous'] ?? array() ), 'key' ),
+				'trashes'  => (array) ( $snap['meta']['created'] ?? array() ),
+				'note'     => 'Re-imports the SCF definitions saved in this snapshot and trashes the ones that import created. The current definitions are snapshotted first.',
+			);
+		}
 		if ( 'design' === $snap['kind'] ) {
 			return $out + array(
 				'restores' => array_keys( $snap['meta'] ),
@@ -691,6 +713,41 @@ final class Rest {
 
 	public static function design(): array {
 		return Divi::design();
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function fields_list() {
+		return Fields::list_definitions();
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function fields_export( WP_REST_Request $r ) {
+		$keys = $r['keys'];
+		$keys = is_string( $keys ) ? array_filter( explode( ',', $keys ) ) : ( is_array( $keys ) ? $keys : array() );
+		return Fields::export( array_map( 'strval', $keys ) );
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function fields_import( WP_REST_Request $r ) {
+		return Fields::import( $r['items'], false !== $r['dry_run'] && 'false' !== $r['dry_run'], (string) self::param( $r, 'reason', 'import' ) );
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function fields_values( WP_REST_Request $r ) {
+		return Fields::values( (int) $r['id'] );
+	}
+
+	/** @return array<string,mixed>|WP_Error */
+	public static function fields_set( WP_REST_Request $r ) {
+		$id = (int) $r['id'];
+		if ( ! self::lock( "meta_{$id}" ) ) {
+			return new WP_Error( 'mdw_dmcp_locked', 'Another field or SEO change to this post is in progress', array( 'status' => 409 ) );
+		}
+		try {
+			return Fields::set_values( $id, $r['values'], (string) $r['expected_checksum'], (string) self::param( $r, 'reason', 'set fields' ) );
+		} finally {
+			self::unlock( "meta_{$id}" );
+		}
 	}
 
 	public static function flush( WP_REST_Request $r ): array {

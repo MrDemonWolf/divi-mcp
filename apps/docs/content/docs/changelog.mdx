@@ -19,6 +19,7 @@ The server and the WordPress plugin share one version number. These notes come f
 - Media uploads: URLs must be public https (every redirect checked, media types only, 64 MB cap while downloading). Local files must come from an approved folder (`DIVI_MCP_UPLOAD_DIRS`). SVG is refused.
 - Updates only accept release zips from this repository.
 - Restore preview: `divi_snapshots preview=<id>` shows what a restore would remove and bring back, plus the checksum-bound arguments to restore with. Nothing changes until you restore.
+- Secure Custom Fields: `scf_fields` (new `fields` toolset, on by default) lists, exports and imports field groups, post types and taxonomies through SCF's own API, and reads and sets field values. Imports preview first and are snapshotted; value edits are validated by SCF, checksum-guarded, snapshotted and read back. Also on the remote endpoint as `divi-mcp-fields`.
 - Tests: `bun run e2e:vb` opens an MCP-edited page in the Visual Builder in headless Chrome and checks it loads clean (also in CI).
 
 ## 0.5.0
