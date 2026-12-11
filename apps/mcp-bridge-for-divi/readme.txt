@@ -72,9 +72,6 @@ plain WordPress tools stay in the local divi-mcp server.
 
 == Changelog ==
 
-= Unreleased =
-* Secure Custom Fields: list, export and import field groups, post types and taxonomies through SCF's own API (previewed, snapshotted, undoable), and read and set field values with SCF validation, a checksum guard, a snapshot and read-back.
-
 = 0.5.0 =
 * Design writes: global colors and design variables through Divi's own GlobalData API, with a site-wide snapshot before every change. Works on SQLite sites (WordPress Studio), where Divi's own variable lock cannot.
 * Security: Theme Builder layouts need Theme Builder rights on every route; unknown list statuses are refused; private posts need publish rights; SEO canonical and noindex need the SEO plugin's advanced permission; unchanged writes skip snapshots; uninstall covers multisite.
